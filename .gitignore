@@ -1,0 +1,28 @@
+# Clinical dataset & raw/processed data (NEVER commit)
+coherent-clinical-data-csv/
+data/
+outputs/
+*.csv
+*.zip
+*.parquet
+*.db
+*.duckdb
+*.duckdb.wal
+!tests/fixtures/*.csv
+
+# Hackathon problem statement PDF (do not redistribute)
+*.pdf
+
+# Secrets, environment & logs
+.env
+.env.*
+*.log
+logs/
+
+# Python / Virtualenv / Cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
