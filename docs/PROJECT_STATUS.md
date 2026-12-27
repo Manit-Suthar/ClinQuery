@@ -30,3 +30,11 @@ cd frontend && npm install && npm run dev
 The UI uses VITE_API_URL or http://127.0.0.1:8000. Numeric comparisons require a lab code. GET /codes includes units. POST /query uses a sole unit automatically and requires a selection for mixed units. Suppressed responses withhold the count. Both /demo endpoints use fictional data. The differencing example illustrates disclosure risk, and its three defenses are proposals.
 
 Six pytest cases passed. Chrome verified all four views, both presets and the synthetic checks.
+
+## Frontend redesign
+
+The four views now use Swiss editorial typography, open ledgers and Framer Motion. Custom SVGs replace the Recharts bars and metric cards. The pipeline lanes identify source tables. The readout gives exact row counts, and the cohort bars show each stage as a fraction of all accepted patients.
+
+The query console previews the outgoing parameters, prompts for a unit on ambiguous results and covers suppressed queries with a redaction curtain. The privacy lab animates the synthetic audit and the fictional differencing example. Reduced-motion preferences are supported. The existing launch commands still apply.
+
+Verification passed with npm install and npm run build in frontend/, six pytest cases and a production Chrome run against local FastAPI. Checks included 66 qualifying patients, small-cohort suppression, mixed-unit refusal and retry, all five audit checks, the three differencing steps, reduced motion and offline recovery.

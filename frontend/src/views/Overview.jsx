@@ -1,0 +1,110 @@
+import { motion } from "framer-motion";
+import AnimatedNumber, { number } from "../components/AnimatedNumber";
+import Pipeline from "../components/Pipeline";
+
+const rules = {
+  timestamp_rows: [
+    "Calendar dates",
+    "Keep the source date and discard the time and offset.",
+  ],
+  metformin_rows: [
+    "Metformin mapping",
+    "Group matching prescriptions under the generic name metformin.",
+  ],
+  blank_optional_date_rows: [
+    "Optional dates",
+    "Keep blank stop and death dates as null.",
+  ],
+  hba1c_unit_pass_rows: [
+    "HbA1c validation",
+    "Accept numeric HbA1c results measured in percent.",
+  ],
+  free_text_values_removed: [
+    "Free text removal",
+    "Clear nonnumeric values and retain the observation.",
+  ],
+};
+
+export default function Overview({ stats, research, openResearch }) {
+  if (!stats.tables) return <p className="notice alert">{stats.reason}</p>;
+  const raw = Object.values(stats.tables).reduce(
+    (n, row) => n + row.input_rows,
+    0,
+  );
+  const duplicates = stats.rejections.reduce(
+    (n, row) => (row.reason === "exact_duplicate" ? n + row.row_count : n),
+    0,
+  );
+  const metrics = [
+    ["Total patients", stats.tables.patients.accepted_rows],
+    ["Raw clinical rows", raw],
+    ["Duplicates removed", duplicates],
+  ];
+  return (
+    <>
+      <div className="hero">
+        <div className="finding">
+          {research.status === "suppressed" ? (
+            <div className="alert">
+              <h1>Suppressed</h1>
+              {research.reason}
+            </div>
+          ) : (
+            <>
+              <div className="hero-count">
+                <AnimatedNumber value={research.patient_count} />
+              </div>
+              <div>
+                <h1>Qualifying patients</h1>
+                <button className="link" onClick={openResearch}>
+                  View research cohort <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+        <dl className="metrics">
+          {metrics.map(([label, value]) => (
+            <div key={label}>
+              <dt className="mono">{label}</dt>
+              <dd>{number(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <Pipeline tables={stats.tables} />
+      <section className="ledger">
+        <div className="between">
+          <h2>Normalization ledger</h2>
+          <span className="mono">Affected rows</span>
+        </div>
+        <table aria-label="Normalization ledger">
+          <tbody>
+            {Object.entries(stats.normalization_stats).map(([key, count]) => {
+              const [title, description] = rules[key] || [
+                key.replaceAll("_", " "),
+                "Reported by the pipeline.",
+              ];
+              return (
+                <tr key={key}>
+                  <th scope="row">{title}</th>
+                  <td>{description}</td>
+                  <td>
+                    <div className="gauge">
+                      <motion.div
+                        initial={{ scaleX: 0 }}
+                        whileInView={{ scaleX: raw ? count / raw : 0 }}
+                        viewport={{ once: true }}
+                      />
+                    </div>
+                  </td>
+                  <td>{number(count)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+    </>
+  );
+}
