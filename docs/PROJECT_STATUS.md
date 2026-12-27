@@ -1,0 +1,17 @@
+# ClinQuery project status
+
+Phase 1 is implemented in src/pipeline.py. The supplied data produced 66 qualifying patients. All 1,249 rejected rows were exact duplicate observations. Two parameterized pytest cases passed, covering shifted and unshifted runs on fictional records.
+
+The database retains an allowlist of research columns. It omits encounter and payer identifiers, descriptions and nonnumeric observation text. Row numbers in rejection_rows count CSV records starting at 2 after the header. The rejections table and JSON contain grouped counts.
+
+The adult_date column stores the eighteenth birthday, calculated before date shifting to preserve eligibility around leap years. February 29 birthdays use February 28 in a non-leap anniversary year.
+
+## Phase 2
+
+The research funnel on the supplied data is 382 diagnosed, 215 with metformin, 215 adults at first start, and 66 with a qualifying later HbA1c. The unshifted and shifted pipelines both returned 66, matching the independently reported Phase 1 result.
+
+Install requirements.txt and start the local API with `python -m uvicorn src.api:app`. GET /health, /stats, /research-question and /codes and POST /query are implemented. CLINQUERY_DB and CLINQUERY_REPORT select a matching Phase 2 artifact pair. The defaults use outputs/clean.duckdb and outputs/pipeline_report.json. Regenerate Phase 1 artifacts before using the API.
+
+In /query, diagnosis can occur on any date. Drug age and temporal filters use the earliest matching drug, or the earliest medication if no drug filter is supplied. Lab filters apply to the same observation. An omitted lab code allows any observation code. The comparison operator and value must be supplied together. Generic-name matching is case-insensitive.
+
+The temporary synthetic demo passed all five checks. The pytest suite passed four cases. Next steps are the UI, one-page report and presentation demo.

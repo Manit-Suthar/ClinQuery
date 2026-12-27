@@ -21,22 +21,37 @@ import duckdb
 FIELDS = {
     "patients": ("Id", "BIRTHDATE", "DEATHDATE", "adult_date"),
     "conditions": ("PATIENT", "START", "STOP", "CODE"),
-    "medications": ("PATIENT", "START", "STOP", "CODE", "generic_name"),
+    "medications": ("PATIENT", "START", "STOP", "CODE", "generic_name", "age_at_start"),
     "observations": ("PATIENT", "DATE", "CODE", "VALUE", "UNITS", "above_threshold"),
 }
 DATES = {"BIRTHDATE", "DEATHDATE", "START", "STOP", "DATE", "adult_date"}
-RESEARCH = """
-WITH first_rx AS (
-    SELECT patient, min(start) AS first_day FROM medications
-    WHERE generic_name = 'metformin' GROUP BY patient
+NORMALIZATIONS = ("timestamp_rows", "metformin_rows", "blank_optional_date_rows",
+                  "hba1c_unit_pass_rows", "free_text_values_removed")
+REASONS = {"missing_patient", "unknown_patient", "conflicting_patient_record", "invalid_date",
+           "wrong_hba1c_unit", "non_numeric_hba1c", "incorrect_field_count", "exact_duplicate"}
+COHORT = """
+WITH diagnosed AS (
+    SELECT Id FROM patients p WHERE EXISTS (
+        SELECT 1 FROM conditions c WHERE c.patient=p.Id AND c.code='44054006')
+), first_rx AS (
+    SELECT patient, min(start) AS first_day FROM medications JOIN diagnosed ON patient=Id
+    WHERE generic_name='metformin' GROUP BY patient
+), adults AS (
+    SELECT patient, first_day FROM first_rx JOIN patients ON patient=Id
+    WHERE adult_date <= first_day
+), qualified AS (
+    SELECT patient FROM adults a WHERE EXISTS (
+        SELECT 1 FROM observations o WHERE o.patient=a.patient AND o.code='4548-4'
+        AND o.units='%' AND o.above_threshold AND o.date > a.first_day)
 )
-SELECT count(*) FROM first_rx f JOIN patients p ON p.Id = f.patient
-WHERE p.adult_date <= f.first_day
-AND EXISTS (SELECT 1 FROM conditions c WHERE c.patient=f.patient AND c.code='44054006')
-AND EXISTS (SELECT 1 FROM observations o WHERE o.patient=f.patient
-            AND o.code='4548-4' AND o.units='%' AND o.above_threshold
-            AND o.date > f.first_day)
 """
+RESEARCH = COHORT + "SELECT count(*) FROM qualified"
+
+
+def anniversary(birth, year):
+    day = min(birth.day, calendar.monthrange(year, birth.month)[1])
+    return date(year, birth.month, day)
+
 
 
 def calendar_day(value):
@@ -55,7 +70,7 @@ class Rejected(Exception):
     """Contains only a fixed reason label."""
 
 
-def clean(table, row, identities, key, shift):
+def clean(table, row, identities, key, shift, norms):
     id_col = FIELDS[table][0]
     raw = row[id_col]
     if not raw.strip():
@@ -68,20 +83,25 @@ def clean(table, row, identities, key, shift):
         token = hmac.digest(key, raw.encode(), "sha256").hex()
         offset = int(token[:8], 16) % 731 - 365 if shift else 0
     else:
-        token, offset = identities[raw]
+        token, offset, birth = identities[raw]
 
+    touched = []
+    timestamp = False
     try:
         for col in FIELDS[table]:
             if col in DATES and col != "adult_date":
                 if not row[col] and col in ("STOP", "DEATHDATE"):
                     row[col] = None
+                    touched.append("blank_optional_date_rows")
                 else:
+                    timestamp |= len(row[col]) > 10
                     row[col] = calendar_day(row[col])
         if table == "patients":
             birth = row["BIRTHDATE"]
-            year = birth.year + 18
-            day = min(birth.day, calendar.monthrange(year, birth.month)[1])
-            row["adult_date"] = date(year, birth.month, day)
+            row["adult_date"] = anniversary(birth, birth.year + 18)
+        if table == "medications":
+            start = row["START"]
+            row["age_at_start"] = start.year - birth.year - (start < anniversary(birth, start.year))
         for col in DATES.intersection(row):
             if row[col] is not None:
                 row[col] += timedelta(days=offset)
@@ -90,23 +110,34 @@ def clean(table, row, identities, key, shift):
 
     if table == "medications":
         row["generic_name"] = generic_name(row["CODE"], row["DESCRIPTION"])
+        if row["generic_name"]:
+            touched.append("metformin_rows")
     if table == "observations":
         row["above_threshold"] = None
-        if row["CODE"] == "4548-4":
-            if row["UNITS"].strip() != "%":
-                raise Rejected("wrong_hba1c_unit")
-            try:
-                value = Decimal(row["VALUE"])
-                if not value.is_finite():
-                    raise InvalidOperation
-            except InvalidOperation:
+        hba = row["CODE"] == "4548-4"
+        if hba and row["UNITS"].strip() != "%":
+            raise Rejected("wrong_hba1c_unit")
+        try:
+            value = Decimal(row["VALUE"])
+            if not value.is_finite():
+                raise InvalidOperation
+        except InvalidOperation:
+            if hba:
                 raise Rejected("non_numeric_hba1c") from None
-            row["above_threshold"] = value > Decimal("5.7")
-            row["UNITS"] = "%"
-        elif row.get("TYPE", "").lower() != "numeric":
-            row["VALUE"] = None  # Suppress free-text observation values.
+            if row["VALUE"]:
+                touched.append("free_text_values_removed")
+            row["VALUE"] = None
+        else:
+            if hba:
+                touched.append("hba1c_unit_pass_rows")
+                row["above_threshold"] = value > Decimal("5.7")
+                row["UNITS"] = "%"
     if table == "patients":
-        identities[raw] = token, offset
+        identities[raw] = token, offset, birth
+    if timestamp:
+        touched.append("timestamp_rows")
+    for rule in touched:
+        norms[rule] += 1
     row[id_col] = token
     return tuple(row[c] for c in FIELDS[table])
 
@@ -118,10 +149,10 @@ def flush(db, table, batch):
         batch.clear()
 
 
-def ingest(db, folder, table, identities, key, shift):
+def ingest(db, folder, table, identities, key, shift, norms):
     fields = FIELDS[table]
     types = ["DATE" if c in DATES else "BOOLEAN" if c == "above_threshold"
-             else "VARCHAR" for c in fields]
+             else "INTEGER" if c == "age_at_start" else "VARCHAR" for c in fields]
     columns = ", ".join(f'"{c}" {t}' for c, t in zip(fields, types))
     db.execute(f"CREATE TABLE {table} ({columns})")
     filename = table + ".csv"
@@ -130,7 +161,7 @@ def ingest(db, folder, table, identities, key, shift):
     with (folder / filename).open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
         header = next(reader, [])
-        required = set(fields) - {"adult_date", "above_threshold", "generic_name"}
+        required = set(fields) - {"adult_date", "above_threshold", "generic_name", "age_at_start"}
         if table == "medications":
             required.add("DESCRIPTION")
         if not required.issubset(header) or len(set(header)) != len(header):
@@ -147,7 +178,7 @@ def ingest(db, folder, table, identities, key, shift):
                     record = json.dumps(values, ensure_ascii=False)
                     if not seen.execute("INSERT OR IGNORE INTO seen VALUES (?)", (record,)).rowcount:
                         raise Rejected("exact_duplicate")
-                    batch.append(clean(table, dict(zip(header, values)), identities, key, shift))
+                    batch.append(clean(table, dict(zip(header, values)), identities, key, shift, norms))
                     stats["accepted_rows"] += 1
                 except Rejected as exc:
                     rejected.append((filename, number, str(exc)))
@@ -177,13 +208,14 @@ def run(folder, output, report, shift=False):
         with duckdb.connect(str(path)) as db:
             db.execute("CREATE TABLE rejection_rows(source_file VARCHAR,row_number BIGINT,reason VARCHAR)")
             ids = {}
-            stats = {t: ingest(db, folder, t, ids, key, shift) for t in FIELDS}
+            norms = dict.fromkeys(NORMALIZATIONS, 0)
+            stats = {t: ingest(db, folder, t, ids, key, shift, norms) for t in FIELDS}
             db.execute("""CREATE TABLE rejections AS SELECT source_file, reason, count(*) row_count
                        FROM rejection_rows GROUP BY ALL ORDER BY source_file, reason""")
             summary = [dict(zip(("source_file", "reason", "row_count"), r))
                        for r in db.execute("SELECT * FROM rejections").fetchall()]
             result = dict(research_count=db.execute(RESEARCH).fetchone()[0], tables=stats,
-                          rejections=summary, dates_shifted=shift)
+                          rejections=summary, dates_shifted=shift, normalization_stats=norms)
         with tempfile.TemporaryDirectory(dir=report.parent) as report_tmp:
             staged = Path(report_tmp) / "report.json"
             staged.write_text(json.dumps(result, indent=2) + "\n")
