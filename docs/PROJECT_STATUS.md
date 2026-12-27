@@ -44,3 +44,13 @@ Verification passed with npm install and npm run build in frontend/, six pytest 
 The four views now include monoline icons, source shares, cohort retention and fictional boundary and privacy examples. The console includes public coding guidance, a percent HbA1c ruler, five presets, JSON and cURL inspection and a five-query in-memory log. The ruler links to the ADA reference. Other lab and unit combinations use a neutral numeric readout.
 
 The production build and six pytest cases passed. Chrome verified the live presets, slider and operators, copy controls, comparison log, suppression and privacy demos. On the supplied database, the official, inclusive and any-date queries returned 66, 68 and 70 respectively. Both the strict high cutoff and the age-150 privacy preset were suppressed.
+
+## Phase 4 · Submission readiness
+
+The [judge setup guide](../README.md) and [one-page report](../ONE_PAGE_REPORT.md) are ready for review. The report fit A4 and US Letter in a Chrome layout check using 11-point body text and half-inch margins. Markdown renderers may use different print settings.
+
+A fresh Python 3.13 environment installed the pinned requirements and imported the API and test dependencies. One CLI invocation on a temporary folder with spaces in its name returned the expected 13 of 18 fictional patients, with zero rejected rows. Cleanup succeeded. All six pytest cases, the five synthetic demo checks and the frontend production build passed.
+
+The local audit covered seven reachable commits, the Git index, tracked files and submission documents. No prohibited artifacts, credentials, local home paths, source patient IDs or hardcoded answers were detected. The numeric match in the pipeline visualization sets an SVG coordinate. The supplied-data results come from prior verified runs. The final check used temporary synthetic inputs and left the benchmark artifacts in place.
+
+The documentation is ready for the author's final review and Git handoff. The remaining presentation task is to rehearse the dashboard walkthrough with the separately supplied dataset.

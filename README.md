@@ -1,0 +1,96 @@
+# ClinQuery
+
+ClinQuery turns four clinical exports into a local research database and explains how each rule changes a patient count.  
+Judges can reproduce the result, compare thresholds and explore privacy risks with fictional data.
+
+**Flow** — Four CSVs → DuckDB pipeline and rejection ledger → privacy layer → FastAPI → React dashboard
+
+[One-page submission report](ONE_PAGE_REPORT.md) · [Cleaning rules](docs/CLEANING_RULES.md) · [Privacy design](docs/PRIVACY_DESIGN.md) · [AI log](docs/AI_LOG.md)
+
+## Run locally on macOS or Linux
+
+Start in the repository root, the directory containing `requirements.txt`. The verified setup used Python 3.13 with `venv`, Node.js 24 and npm. Install these first. On Linux, the Python distribution may package `venv` separately. Dependency installation needs an internet connection.
+
+### 1. Install Python dependencies
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+The commands use the virtual environment directly. You can run the [synthetic checks](#synthetic-checks) now, even without the clinical dataset.
+
+### 2. Build the local database
+
+**The clinical dataset is not included in this repository.** Supply any folder containing the four files below. Match the filenames and header capitalization. Additional columns are allowed.
+
+| File | Required headers |
+| --- | --- |
+| `patients.csv` | `Id`, `BIRTHDATE`, `DEATHDATE` |
+| `conditions.csv` | `PATIENT`, `START`, `STOP`, `CODE` |
+| `medications.csv` | `PATIENT`, `START`, `STOP`, `CODE`, `DESCRIPTION` |
+| `observations.csv` | `PATIENT`, `DATE`, `CODE`, `VALUE`, `UNITS` |
+
+Use ISO dates or timestamps. The pipeline preserves the calendar day as written. The `STOP` and `DEATHDATE` headers are required even when their values are blank.
+
+Replace `./data` with your input folder. Keep the quotes for paths containing spaces. One command creates the output directory and writes the pair that FastAPI reads by default.
+
+```sh
+.venv/bin/python src/pipeline.py --input-dir "./data" --output-db outputs/clean.duckdb --report-out outputs/pipeline_report.json
+```
+
+- Append `--shift-dates` to apply one consistent day offset per patient. The pipeline computes age and the eighteenth birthday before shifting.
+- For stable pseudonyms across runs, supply `CLINQUERY_HMAC_KEY` through your private environment. Otherwise the CLI generates a random key for that run. The pipeline never saves or logs it.
+- The CLI writes its result to `research_count` in the JSON report. The report contains exact local counts, including small results. Keep the inputs, database and report private. Rerunning with the same destinations replaces both files.
+
+### 3. Start FastAPI in terminal one
+
+```sh
+.venv/bin/python -m uvicorn src.api:app
+```
+
+Leave the process running. Open [API health](http://127.0.0.1:8000/health) to check connectivity or [API docs](http://127.0.0.1:8000/docs) to try the endpoints. For custom output paths, set `CLINQUERY_DB` and `CLINQUERY_REPORT` to files from the same run before starting the server.
+
+### 4. Start React in terminal two
+
+From the repository root in a second terminal, run
+
+```sh
+cd frontend && npm install && npm run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173). Vite prints the selected port if that port is busy. The UI connects to `http://127.0.0.1:8000` unless you set `VITE_API_URL`. Keep both services on loopback for this local demo. Press Ctrl+C in each terminal to stop them.
+
+## Judge walkthrough
+
+| Dashboard tab | What to try |
+| --- | --- |
+| 01 Overview | Select a source to see raw share, accepted rows and rejections. Check the normalization ledger. |
+| 02 Research Cohort | Step through the funnel and compare the fictional same-day and exact-threshold examples. |
+| 03 Query Console | Run Official Cohort, Boundary and Timing. Compare results in the session log, inspect the request and try Privacy Block. |
+| 04 Privacy Lab | Run Verification Suite, then subtract the two allowed fictional counts to see the disclosure risk. |
+
+The supplied benchmark produced **66 unique patients**. Different inputs can produce different results. The query API suppresses cohorts below ten, including zero. A suppressed result gives no exact count. Processing statistics count rows and can include small values.
+
+## API reference
+
+| Route | Response |
+| --- | --- |
+| `GET /health` | Service status |
+| `GET /stats` | Table volumes, rejection summaries, normalization counts and date-shift state |
+| `GET /research-question` | Official count and stage counts, or suppression if any stage is below ten |
+| `GET /codes` | Common diagnosis, medication and lab choices with at least ten patients per entry, including lab units |
+| `POST /query` | Distinct patient count or suppression. Send `lab_unit` when a lab code has multiple units or the API returns HTTP 400. |
+| `GET /demo/bad-inputs` | Five checks on temporary fictional data |
+| `GET /demo/differencing-attack` | Fictional cohort subtraction and possible defenses |
+
+## Synthetic checks
+
+Run either command from the repository root after installing the Python dependencies. Each uses temporary fictional records and runs without a separate server.
+
+```sh
+.venv/bin/python -m pytest
+.venv/bin/python scripts/demo_bad_inputs.py
+```
+
+For a production build check, run `cd frontend && npm run build` from the root after the frontend dependencies are installed.
