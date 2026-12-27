@@ -1,5 +1,17 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
+import {
+  Play,
+  CalendarClock,
+  SlidersHorizontal,
+  Lock,
+  Filter,
+  Equal,
+  TrendingUp,
+} from "lucide-react";
+import { reference } from "../data/clinicalReference";
+import Threshold from "../components/Threshold";
+import { QueryLog } from "../components/QueryTools";
 import Result from "../components/Result";
 
 const official = {
@@ -13,7 +25,20 @@ const official = {
   require_lab_after_drug: true,
 };
 
+const presets = [
+  ["Official Cohort", Filter, official],
+  ["Boundary: >= 5.7%", Equal, { ...official, lab_operator: ">=" }],
+  [
+    "Timing: Any Date",
+    CalendarClock,
+    { ...official, require_lab_after_drug: false },
+  ],
+  ["High Cutoff: > 6.5%", TrendingUp, { ...official, lab_value: 6.5 }],
+  ["Privacy Block (< 10)", Lock, { ...official, min_age_at_drug: 150 }],
+];
+
 function SelectField({
+  field,
   label,
   value,
   options,
@@ -22,6 +47,7 @@ function SelectField({
   unit = false,
 }) {
   // An empty string is a real unit in the catalog. Keep it distinct from no selection.
+  const info = reference[field]?.[value];
   const choices =
     value != null && !options.includes(value) ? [value, ...options] : options;
   return (
@@ -29,6 +55,8 @@ function SelectField({
       {label}
       <span className="select">
         <select
+          aria-field={field}
+          label={label}
           disabled={disabled}
           value={choices.indexOf(value)}
           onChange={(e) => change(choices[e.target.value])}
@@ -41,6 +69,11 @@ function SelectField({
           ))}
         </select>
       </span>
+      {info && (
+        <small className="code-note" title={info.description}>
+          {info.system} · {info.name}
+        </small>
+      )}
     </label>
   );
 }
@@ -54,18 +87,35 @@ function parameters(form) {
   return body;
 }
 
-export default function Console({ codes, load }) {
-  const [form, setForm] = useState({ require_lab_after_drug: false });
+export default function Console({
+  codes,
+  load,
+  stats,
+  research,
+  history,
+  setHistory,
+}) {
+  const [form, setForm] = useState(() => {
+    const available =
+      codes.diagnosis_codes.some((r) => r.code === official.diagnosis_code) &&
+      codes.drug_names.some((r) => r.generic_name === official.drug_name) &&
+      codes.lab_codes.some(
+        (r) =>
+          r.code === official.lab_code && r.units.includes(official.lab_unit),
+      );
+    return available ? official : { require_lab_after_drug: false };
+  });
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(null);
+  const [entry, setEntry] = useState(null);
   const [error, setError] = useState("");
   const unitsFor = (code) =>
     codes.lab_codes.find((l) => l.code === code)?.units || [];
   const units = unitsFor(form.lab_code);
+  const query = parameters(form);
 
   function change(field, value) {
     setError("");
-    setResult(null);
+    setEntry(null);
     const next = { ...form, [field]: value };
     if (field === "lab_code") {
       const options = unitsFor(value);
@@ -76,19 +126,35 @@ export default function Console({ codes, load }) {
     setForm(next);
   }
 
-  async function run(values) {
+  async function run(values, label = "Custom") {
     setForm(values);
     setBusy(true);
     setError("");
-    setResult(null);
+    setEntry(null);
     const body = parameters(values);
+    function log(response) {
+      const record = { body, response, label };
+      setEntry(record);
+      setHistory((previous) => [record, ...previous].slice(0, 5));
+    }
     try {
       if ((body.lab_value == null) != (body.lab_operator == null)) {
         setError("Choose both an operator and a lab value for a comparison.");
         return;
       }
-      setResult(await load("/query", body));
+      const data = await load("/query", body);
+      if (data.status === "suppressed") {
+        log({ status: "suppressed", patient_count: null, reason: data.reason });
+      } else if (
+        Number.isInteger(data.patient_count) &&
+        data.patient_count >= 10
+      ) {
+        log({ patient_count: data.patient_count, lab_unit: data.lab_unit });
+      } else {
+        setError("The API did not return a releasable count.");
+      }
     } catch (e) {
+      if (e.status === 400 || e.status === 422) log({ detail: e.message });
       setError(
         e.message.includes("lab_unit")
           ? "Choose a lab unit for " +
@@ -106,6 +172,7 @@ export default function Console({ codes, load }) {
   function select(label, field, choices, disabled = false) {
     return (
       <SelectField
+        field={field}
         label={label}
         value={form[field]}
         options={choices}
@@ -117,100 +184,115 @@ export default function Console({ codes, load }) {
   }
 
   return (
-    <div className="console">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(form);
-        }}
-      >
-        <fieldset disabled={busy}>
-          <h2>Query parameters</h2>
-          <div className="presets">
-            <button type="button" onClick={() => run(official)}>
-              Load Official Cohort
-            </button>
-            <button
-              type="button"
-              onClick={() => run({ ...official, min_age_at_drug: 150 })}
-            >
-              Test Small Cohort (&lt; 10)
-            </button>
-          </div>
-          <div className="fields">
-            {select(
-              "Diagnosis code",
-              "diagnosis_code",
-              codes.diagnosis_codes.map((r) => r.code),
-            )}
-            {select(
-              "Drug generic name",
-              "drug_name",
-              codes.drug_names.map((r) => r.generic_name),
-            )}
-            {select(
-              "Lab code",
-              "lab_code",
-              codes.lab_codes.map((r) => r.code),
-            )}
-            {select("Lab unit", "lab_unit", units, !form.lab_code)}
-            {select(
-              "Operator",
-              "lab_operator",
-              [">", ">=", "<", "<=", "="],
-              !form.lab_code,
-            )}
-            <label>
-              Lab value
-              <input
-                type="number"
-                step="any"
-                placeholder="Any"
-                disabled={!form.lab_code}
-                value={form.lab_value ?? ""}
-                onChange={(e) => change("lab_value", e.target.value)}
-              />
-            </label>
-            <label>
-              Minimum age at drug
-              <input
-                type="number"
-                min="0"
-                placeholder="Any"
-                value={form.min_age_at_drug ?? ""}
-                onChange={(e) => change("min_age_at_drug", e.target.value)}
-              />
-            </label>
-            <button
-              type="button"
-              className="toggle"
-              role="switch"
-              aria-checked={form.require_lab_after_drug}
-              onClick={() =>
-                change("require_lab_after_drug", !form.require_lab_after_drug)
-              }
-            >
-              <span>
-                <motion.i
-                  animate={{ x: form.require_lab_after_drug ? 16 : 0 }}
+    <>
+      <div className="presets">
+        {presets.map(([label, Icon, values]) => (
+          <button
+            key={label}
+            disabled={busy}
+            aria-pressed={entry?.label === label}
+            onClick={() => run(values, label)}
+          >
+            <Icon />
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="console">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(form);
+          }}
+        >
+          <fieldset disabled={busy}>
+            <h2>
+              <SlidersHorizontal />
+              Query parameters
+            </h2>
+            <div className="fields">
+              {select(
+                "Diagnosis code",
+                "diagnosis_code",
+                codes.diagnosis_codes.map((r) => r.code),
+              )}
+              {select(
+                "Drug generic name",
+                "drug_name",
+                codes.drug_names.map((r) => r.generic_name),
+              )}
+              {select(
+                "Lab code",
+                "lab_code",
+                codes.lab_codes.map((r) => r.code),
+              )}
+              {select("Lab unit", "lab_unit", units, !form.lab_code)}
+              {select(
+                "Operator",
+                "lab_operator",
+                [">", ">=", "<", "<=", "="],
+                !form.lab_code,
+              )}
+              <label>
+                Lab value
+                <input
+                  type="number"
+                  step="any"
+                  placeholder="Any"
+                  disabled={!form.lab_code}
+                  value={form.lab_value ?? ""}
+                  onChange={(e) => change("lab_value", e.target.value)}
                 />
-              </span>
-              Lab must be after first drug date
+              </label>
+              <Threshold query={query} change={(v) => change("lab_value", v)} />
+              <label>
+                Minimum age at drug
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Any"
+                  value={form.min_age_at_drug ?? ""}
+                  onChange={(e) => change("min_age_at_drug", e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                className="toggle"
+                role="switch"
+                aria-checked={form.require_lab_after_drug}
+                onClick={() =>
+                  change("require_lab_after_drug", !form.require_lab_after_drug)
+                }
+              >
+                <span>
+                  <motion.i
+                    animate={{ x: form.require_lab_after_drug ? 16 : 0 }}
+                  />
+                </span>
+                Lab must be after first drug date
+              </button>
+            </div>
+
+            <button className="action">
+              <Play />
+              {busy ? "Running…" : "Run query"}
             </button>
-          </div>
-          {error && (
-            <p role="alert" className="alert">
-              {error}
-            </p>
-          )}
-          <button className="action">{busy ? "Running…" : "Run query"}</button>
-        </fieldset>
-        <div className="preview">
-          <h3 className="mono">Logical query preview</h3>
-          <pre>{JSON.stringify(parameters(form), null, 2)}</pre>
-        </div>
-      </form>
-      <Result busy={busy} result={result} />
-    </div>
+          </fieldset>
+          <details className="preview">
+            <summary className="mono">Logical query preview</summary>
+            <pre>{JSON.stringify(query, null, 2)}</pre>
+          </details>
+        </form>
+        <Result
+          busy={busy}
+          entry={entry}
+          query={query}
+          stats={stats}
+          research={research}
+          error={error}
+        />
+      </div>
+      <QueryLog history={history} clear={() => setHistory([])} />
+    </>
   );
 }

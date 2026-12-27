@@ -1,3 +1,4 @@
+import { Split, Unlock, EyeOff, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import AnimatedNumber from "./AnimatedNumber";
@@ -7,7 +8,7 @@ function Dots({ total, subset, step }) {
   const rows = Math.ceil(total / cols);
   return (
     <svg
-      className="dots"
+      className="dots blueprint"
       viewBox={`0 0 ${cols * 48} ${rows * 48}`}
       aria-hidden="true"
     >
@@ -46,7 +47,10 @@ export default function Differencing({ demo }) {
   return (
     <section className="difference">
       <div className="between">
-        <h2>Differencing attack</h2>
+        <h2>
+          <ShieldAlert />
+          Differencing attack
+        </h2>
         <span className="mono alert">Fictional mini-dataset</span>
       </div>
       <div className="steps">
@@ -57,6 +61,7 @@ export default function Differencing({ demo }) {
               aria-pressed={step === i}
               onClick={() => setStep(i)}
             >
+              {i === 2 ? <Split /> : i === 1 ? <EyeOff /> : <Unlock />}
               {label}
             </button>
           ),

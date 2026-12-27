@@ -1,3 +1,5 @@
+import { BookOpen, ArrowRight, ListChecks } from "lucide-react";
+import { systems, guidance } from "../data/clinicalReference";
 import { motion } from "framer-motion";
 import AnimatedNumber, { number } from "../components/AnimatedNumber";
 import Pipeline from "../components/Pipeline";
@@ -57,7 +59,7 @@ export default function Overview({ stats, research, openResearch }) {
               <div>
                 <h1>Qualifying patients</h1>
                 <button className="link" onClick={openResearch}>
-                  View research cohort <span aria-hidden="true">→</span>
+                  View research cohort <ArrowRight />
                 </button>
               </div>
             </>
@@ -75,7 +77,10 @@ export default function Overview({ stats, research, openResearch }) {
       <Pipeline tables={stats.tables} />
       <section className="ledger">
         <div className="between">
-          <h2>Normalization ledger</h2>
+          <h2>
+            <ListChecks />
+            Normalization ledger
+          </h2>
           <span className="mono">Affected rows</span>
         </div>
         <table aria-label="Normalization ledger">
@@ -104,6 +109,25 @@ export default function Overview({ stats, research, openResearch }) {
             })}
           </tbody>
         </table>
+      </section>
+      <section className="guide">
+        <div className="between">
+          <h2>
+            <BookOpen />
+            Clinical code standards
+          </h2>
+          <small>{guidance}</small>
+        </div>
+        <div className="triptych">
+          {systems.map(([name, detail, url]) => (
+            <div key={name}>
+              <a className="mono" href={url} target="_blank" rel="noreferrer">
+                {name}
+              </a>
+              <p>{detail}</p>
+            </div>
+          ))}
+        </div>
       </section>
     </>
   );

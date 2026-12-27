@@ -1,3 +1,10 @@
+import {
+  Filter,
+  CheckCircle2,
+  XCircle,
+  ArrowLeft,
+  ArrowRight,
+} from "lucide-react";
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import AnimatedNumber, {
@@ -5,6 +12,11 @@ import AnimatedNumber, {
   number,
 } from "../components/AnimatedNumber";
 
+const examples = [
+  ["5.7%", "10 days later", "The value must exceed 5.7%.", false],
+  ["6.1%", "Same day", "The test must be on a later day.", false],
+  ["5.8%", "1 day later", "Both the value and timing qualify.", true],
+];
 const stages = [
   [
     "all",
@@ -52,24 +64,28 @@ export default function Research({ stats, research }) {
       </blockquote>
       <section className="cohort">
         <div className="between">
-          <h2>Cohort narrowing</h2>
+          <h2>
+            <Filter />
+            Cohort narrowing
+          </h2>
           <div className="pager">
             <button disabled={!active} onClick={() => setActive(active - 1)}>
-              ← Prev
+              <ArrowLeft />
+              Prev
             </button>
             <button
               disabled={active === stages.length - 1}
               onClick={() => setActive(active + 1)}
             >
-              Next →
+              Next
+              <ArrowRight />
             </button>
           </div>
         </div>
         {stages.map(([stage, title], i) => {
           const width = (1000 * counts[stage]) / counts.all;
-          const previous = i
-            ? (1000 * counts[stages[i - 1][0]]) / counts.all
-            : width;
+          const prior = i ? counts[stages[i - 1][0]] : counts.all;
+          const previous = (1000 * prior) / counts.all;
           return (
             <button
               key={stage}
@@ -78,7 +94,17 @@ export default function Research({ stats, research }) {
               onClick={() => setActive(i)}
             >
               <span className="mono">{indexLabel(i)}</span>
-              {title}
+              <span>
+                {title}
+                <small>
+                  {i
+                    ? ((counts[stage] / prior) * 100).toFixed(1) +
+                      "% retained · " +
+                      number(prior - counts[stage]) +
+                      " dropped"
+                    : "Starting population"}
+                </small>
+              </span>
               <svg
                 viewBox="0 0 1000 26"
                 preserveAspectRatio="none"
@@ -130,6 +156,37 @@ export default function Research({ stats, research }) {
             <h3>{label}</h3>
             <p>{detail}</p>
           </motion.div>
+        </div>
+      </section>
+      <section className="guide">
+        <div className="between">
+          <h2>Illustrative boundary cases</h2>
+          <span className="mono">Illustrative rule examples · Fictional</span>
+        </div>
+        <p>
+          Each example assumes type 2 diabetes and age ≥ 18 at first metformin
+          start.
+        </p>
+        <div className="triptych">
+          {examples.map(([value, day, note, included]) => (
+            <div key={value} className={included ? "valid" : "invalid"}>
+              <div className="mono">
+                {included ? (
+                  <>
+                    <CheckCircle2 /> Included
+                  </>
+                ) : (
+                  <>
+                    <XCircle /> Excluded
+                  </>
+                )}
+              </div>
+              <h3>
+                HbA1c {value} · {day}
+              </h3>
+              <p>{note}</p>
+            </div>
+          ))}
         </div>
       </section>
     </>

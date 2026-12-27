@@ -1,3 +1,13 @@
+import {
+  Activity,
+  Server,
+  CalendarClock,
+  GitMerge,
+  Filter,
+  SlidersHorizontal,
+  ShieldAlert,
+  RotateCcw,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { request } from "./api";
@@ -8,13 +18,14 @@ import Console from "./views/Console";
 import Privacy from "./views/Privacy";
 
 const sections = [
-  ["Overview", Overview],
-  ["Research Cohort", Research],
-  ["Query Console", Console],
-  ["Privacy Lab", Privacy],
+  ["Overview", Overview, GitMerge],
+  ["Research Cohort", Research, Filter],
+  ["Query Console", Console, SlidersHorizontal],
+  ["Privacy Lab", Privacy, ShieldAlert],
 ];
 
 export default function App() {
+  const [history, setHistory] = useState([]);
   const [page, setPage] = useState(0);
   const [data, setData] = useState(null);
   const [failure, setFailure] = useState("");
@@ -35,6 +46,7 @@ export default function App() {
   const connect = useCallback(async () => {
     setFailure("");
     setData(null);
+    setHistory([]);
     try {
       const [stats, research, codes] = await Promise.all(
         ["/stats", "/research-question", "/codes"].map((path) => load(path)),
@@ -62,9 +74,13 @@ export default function App() {
     <>
       <header>
         <div className="wrap masthead">
-          <div className="wordmark">ClinQuery</div>
+          <div className="wordmark">
+            <Activity size={18} />
+            ClinQuery
+          </div>
           <div className="metadata mono">
             <span className={connected ? "online" : ""}>
+              <Server />
               {connected
                 ? "API connected"
                 : failure
@@ -72,7 +88,10 @@ export default function App() {
                   : "Connecting"}
             </span>
             {connected && shifted != null && (
-              <span>Date shift: {shifted ? "ON" : "OFF"}</span>
+              <span>
+                <CalendarClock />
+                Date shift: {shifted ? "ON" : "OFF"}
+              </span>
             )}
           </div>
         </div>
@@ -81,13 +100,16 @@ export default function App() {
         {connected ? (
           <>
             <nav aria-label="Research views">
-              {sections.map(([label], index) => (
+              {sections.map(([label, , Icon], index) => (
                 <button
                   key={label}
                   aria-current={page === index ? "page" : undefined}
                   onClick={() => setPage(index)}
                 >
-                  <span className="mono">{indexLabel(index)}</span>
+                  <span className="mono">
+                    <Icon />
+                    {indexLabel(index)}
+                  </span>
                   {label}
                   {page === index && (
                     <motion.span
@@ -110,7 +132,13 @@ export default function App() {
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: reduced ? 0 : 0.25 }}
               >
-                <View {...data} load={load} openResearch={() => setPage(1)} />
+                <View
+                  {...data}
+                  history={history}
+                  setHistory={setHistory}
+                  load={load}
+                  openResearch={() => setPage(1)}
+                />
               </motion.main>
             </AnimatePresence>
           </>
@@ -126,6 +154,7 @@ export default function App() {
               </>
             )}
             <button className="action" onClick={connect}>
+              <RotateCcw />
               Reconnect
             </button>
           </main>

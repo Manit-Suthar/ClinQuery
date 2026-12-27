@@ -1,3 +1,11 @@
+import {
+  Database,
+  Filter,
+  ShieldCheck,
+  FileX2,
+  GitMerge,
+  RotateCcw,
+} from "lucide-react";
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { number } from "./AnimatedNumber";
@@ -55,6 +63,7 @@ export default function Pipeline({ tables }) {
     rejected_rows: total("rejected_rows"),
   };
   const current = tables[selected] || all;
+  const share = all.input_rows ? current.input_rows / all.input_rows : 0;
   const stroke = {
     initial: reduced ? false : { pathLength: 0 },
     animate: { pathLength: 1 },
@@ -64,19 +73,38 @@ export default function Pipeline({ tables }) {
   return (
     <section className="pipeline">
       <div className="between">
-        <h2>Pipeline flow</h2>
+        <h2>
+          <GitMerge />
+          Pipeline flow
+        </h2>
         <button
           className="mono reset"
           disabled={!selected}
           onClick={() => setSelected(null)}
         >
-          {selected ? "Show all tables" : "Select a source to inspect"}
+          {selected ? (
+            <>
+              <RotateCcw />
+              Show all tables
+            </>
+          ) : (
+            "Select a source to inspect"
+          )}
         </button>
       </div>
       <div className="flow-head mono">
-        <span>Raw input</span>
-        <span>Cleaning rules</span>
-        <span>Clean store</span>
+        <span>
+          <Database />
+          Raw CSVs
+        </span>
+        <span>
+          <Filter />
+          Cleaning rules
+        </span>
+        <span>
+          <ShieldCheck />
+          Clean store
+        </span>
       </div>
       <div className="flow">
         <div className="sources">
@@ -93,7 +121,7 @@ export default function Pipeline({ tables }) {
           ))}
         </div>
         <svg
-          className="streams"
+          className="streams blueprint"
           viewBox="0 0 800 240"
           preserveAspectRatio="none"
           fill="none"
@@ -151,12 +179,18 @@ export default function Pipeline({ tables }) {
             Accepted<strong>{number(all.accepted_rows)}</strong>
           </div>
           <div className="alert">
-            Rejected<strong>{number(all.rejected_rows)}</strong>
+            <FileX2 /> Rejected<strong>{number(all.rejected_rows)}</strong>
           </div>
         </div>
       </div>
       <div className="readout mono" aria-live="polite">
         <b>{selected || "All tables"}</b>
+        <div className="share">
+          Raw share <b>{(share * 100).toFixed(2)}%</b>
+          <div className="gauge">
+            <motion.div animate={{ scaleX: share }} />
+          </div>
+        </div>
         <span>
           Input <b>{number(current.input_rows)}</b>
         </span>

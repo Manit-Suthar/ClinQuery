@@ -38,3 +38,9 @@ The four views now use Swiss editorial typography, open ledgers and Framer Motio
 The query console previews the outgoing parameters, prompts for a unit on ambiguous results and covers suppressed queries with a redaction curtain. The privacy lab animates the synthetic audit and the fictional differencing example. Reduced-motion preferences are supported. The existing launch commands still apply.
 
 Verification passed with npm install and npm run build in frontend/, six pytest cases and a production Chrome run against local FastAPI. Checks included 66 qualifying patients, small-cohort suppression, mixed-unit refusal and retry, all five audit checks, the three differencing steps, reduced motion and offline recovery.
+
+## Clinical reference and query comparison
+
+The four views now include monoline icons, source shares, cohort retention and fictional boundary and privacy examples. The console includes public coding guidance, a percent HbA1c ruler, five presets, JSON and cURL inspection and a five-query in-memory log. The ruler links to the ADA reference. Other lab and unit combinations use a neutral numeric readout.
+
+The production build and six pytest cases passed. Chrome verified the live presets, slider and operators, copy controls, comparison log, suppression and privacy demos. On the supplied database, the official, inclusive and any-date queries returned 66, 68 and 70 respectively. Both the strict high cutoff and the age-150 privacy preset were suppressed.

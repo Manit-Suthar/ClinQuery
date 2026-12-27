@@ -1,3 +1,12 @@
+import {
+  Play,
+  ShieldCheck,
+  FileWarning,
+  ShieldAlert,
+  Lock,
+  EyeOff,
+} from "lucide-react";
+import Transform from "../components/Transform";
 import { useState, useEffect } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import Differencing from "../components/Differencing";
@@ -21,13 +30,17 @@ function Audit({ report }) {
           animate={{ opacity: 1, y: 0 }}
         >
           <span className="mono">{indexLabel(i)}</span>
-          <b>{test.injected}</b>
+          <b>
+            {test.status === "caught" ? <FileWarning /> : <ShieldAlert />}
+            {test.injected}
+          </b>
           <span>{test.handled}</span>
           <motion.b
             className={"mono " + (test.status === "caught" ? "" : "alert")}
             initial={reduced ? false : { clipPath: "inset(0 100% 0 0)" }}
             animate={{ clipPath: "inset(0 0% 0 0)" }}
           >
+            {test.status === "caught" ? <ShieldCheck /> : <Lock />}
             {test.status}
           </motion.b>
         </motion.div>
@@ -43,7 +56,10 @@ function Audit({ report }) {
           className="confirmation mono"
         >
           {report.pii_leak_detected === false ? (
-            "Zero PII leak"
+            <>
+              <EyeOff />
+              Zero PII leak
+            </>
           ) : (
             <span className="alert">Check privacy results</span>
           )}
@@ -77,15 +93,20 @@ export default function Privacy({ load }) {
   }
   return (
     <>
+      <Transform />
       <section className="verification">
         <div className="between">
           <div>
-            <h2>Automated bad-input verification</h2>
+            <h2>
+              <ShieldCheck />
+              Automated bad-input verification
+            </h2>
             <p>
               Test invalid records and a small-cohort query on synthetic data.
             </p>
           </div>
           <button className="action" disabled={busy} onClick={verify}>
+            <Play />
             {busy ? "Verifying…" : "Run Verification Suite"}
           </button>
         </div>

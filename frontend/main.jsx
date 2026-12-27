@@ -1,3 +1,4 @@
+import { LucideProvider } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import { MotionConfig, useReducedMotion } from "framer-motion";
 import App from "./src/App";
@@ -14,7 +15,9 @@ function Instrument() {
       reducedMotion="user"
       transition={{ duration: reduced ? 0 : 0.4, ease: [0.22, 0.75, 0.28, 1] }}
     >
-      <App />
+      <LucideProvider size={17} strokeWidth={1.5}>
+        <App />
+      </LucideProvider>
     </MotionConfig>
   );
 }

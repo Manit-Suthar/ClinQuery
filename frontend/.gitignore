@@ -1,0 +1,4 @@
+# Only the public reference module belongs in source control under data/.
+!/src/data/
+/src/data/*
+!/src/data/clinicalReference.js
