@@ -1,6 +1,8 @@
 """Local aggregate API. Start with uvicorn src.api:app."""
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Literal
 
@@ -76,6 +78,7 @@ class Filters(BaseModel):
     diagnosis_code: str | None = None
     drug_name: str | None = None
     drug_code: str | None = None
+    lab_unit: str | None = None
     lab_code: str | None = None
     lab_operator: Literal[">", ">=", "<", "<=", "="] | None = None
     lab_value: FiniteFloat | None = None
@@ -93,6 +96,21 @@ class Filters(BaseModel):
 
 @app.post("/query")
 def query(filters: Filters):
+    with connect() as db:
+        return count_cohort(db, filters)
+
+
+def count_cohort(db, filters):
+    unit = filters.lab_unit
+    if filters.lab_code is not None and unit is None:
+        units = db.execute("SELECT DISTINCT coalesce(units, '') FROM observations WHERE code=? LIMIT 2",
+                           [filters.lab_code]).fetchall()
+        if len(units) > 1:
+            raise HTTPException(400, "Multiple units available. Please specify lab_unit for this lab code.")
+        if units:
+            unit = units[0][0]
+    if filters.lab_value is not None and filters.lab_code is None:
+        raise HTTPException(400, "Specify lab_code for numeric comparisons.")
     params, predicates, drug, lab = [], [], [], []
     join = ""
     if filters.drug_code is not None:
@@ -114,6 +132,9 @@ def query(filters: Filters):
     if filters.lab_code is not None:
         lab.append("code=?")
         params.append(filters.lab_code)
+    if unit is not None:
+        lab.append("coalesce(units, '')=?")
+        params.append(unit)
     if filters.lab_operator is not None:
         # Only the five validated SQL operator tokens can reach this expression.
         lab.append(f"try_cast(value AS DOUBLE) {filters.lab_operator} ?")
@@ -124,9 +145,13 @@ def query(filters: Filters):
         predicates.append("EXISTS (SELECT 1 FROM observations WHERE patient=p.Id AND "
                           + " AND ".join(lab) + ")")
     where = " WHERE " + " AND ".join(predicates) if predicates else ""
-    with connect() as db:
-        count = db.execute("SELECT count(DISTINCT p.Id) FROM patients p " + join + where, params).fetchone()[0]
-    return SUPPRESSED if count < MINIMUM else {"patient_count": count}
+    count = db.execute("SELECT count(DISTINCT p.Id) FROM patients p " + join + where, params).fetchone()[0]
+    if count < MINIMUM:
+        return SUPPRESSED
+    result = {"patient_count": count}
+    if unit is not None:
+        result["lab_unit"] = unit
+    return result
 
 
 @app.get("/codes")
@@ -136,8 +161,50 @@ def codes():
     result = {}
     with connect() as db:
         for key, (table, column) in catalogs.items():
+            if key == "lab_codes":
+                rows = db.execute("""
+                    SELECT code, count(DISTINCT patient) AS n,
+                           list_sort(list(DISTINCT coalesce(units, '')))
+                    FROM observations WHERE code <> '' GROUP BY code
+                    HAVING n >= ? ORDER BY n DESC, code LIMIT 100
+                """, [MINIMUM]).fetchall()
+                result[key] = [dict(code=c, patient_count=n, units=u) for c, n, u in rows]
+                continue
             rows = db.execute(f"""SELECT {column}, count(DISTINCT patient) AS n FROM {table}
                               WHERE {column} <> '' GROUP BY 1 HAVING n >= ?
                               ORDER BY n DESC, 1 LIMIT 100""", [MINIMUM]).fetchall()
             result[key] = [{column: code, "patient_count": count} for code, count in rows]
     return result
+
+
+@app.get("/demo/bad-inputs")
+def bad_inputs():
+    # Isolate the CLI's temporary environment overrides from concurrent API requests.
+    script = Path(__file__).resolve().parents[1] / "scripts" / "demo_bad_inputs.py"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CLINQUERY_")}
+    try:
+        result = subprocess.run([sys.executable, script, "--json"], env=env, timeout=30,
+                                capture_output=True, check=True)
+        return json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        raise HTTPException(503, "Synthetic checks could not complete.") from None
+
+
+@app.get("/demo/differencing-attack")
+def differencing_attack():
+    ages = [17, *range(21, 32)]
+    total = len(ages)
+    excluded = sum(age != 17 for age in ages)
+    return {
+        "fictional": True,
+        "query_a": {"label": "All fictional diabetes patients", "count": total},
+        "query_b": {"label": "Fictional diabetes patients excluding age 17", "count": excluded},
+        "difference": total - excluded,
+        "explanation": "Both counts pass the minimum of ten. Subtraction reveals one 17-year-old. "
+                       "Fictional data lets us show this risk without exposing a real patient.",
+        "defenses": [
+            "Track overlapping queries and limit the query budget.",
+            "Round counts or group them into ranges.",
+            "Add calibrated noise with differential privacy.",
+        ],
+    }

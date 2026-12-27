@@ -35,7 +35,7 @@ def test_endpoints_and_privacy(service):
     for payload, expected in [
         ({"diagnosis_code": "44054006", "drug_name": "METFORMIN", "lab_code": "demo-lab",
           "lab_operator": "=", "lab_value": 12.5, "require_lab_after_drug": True,
-          "min_age_at_drug": 22}, {"patient_count": 10}),
+          "min_age_at_drug": 22}, {"patient_count": 10, "lab_unit": "mg/L"}),
         ({"drug_code": "860975", "min_age_at_drug": 23}, SUPPRESSED),
         ({"diagnosis_code": "rare-demo"}, SUPPRESSED),
         ({"diagnosis_code": "absent"}, SUPPRESSED),
@@ -62,3 +62,31 @@ def test_demo():
     assert all(reason in result.stdout for reason in BAD)
     assert "suppressed" in result.stdout and "— zero" in result.stdout
     assert all(marker not in result.stdout + result.stderr for marker in MARKERS)
+
+
+def test_lab_units(service):
+    client, paths = service
+    payload = {"lab_code": "demo-lab"}
+    assert client.post("/query", json=payload).json()["lab_unit"] == "mg/L"
+    with duckdb.connect(paths["CLINQUERY_DB"]) as db:
+        db.execute("UPDATE observations SET units='%' WHERE code='demo-lab'")
+        db.execute("""INSERT INTO observations SELECT patient, date, code, value, 'mmol/mol',
+                      above_threshold FROM observations WHERE code='demo-lab' LIMIT 1""")
+    assert client.post("/query", json=payload).status_code == 400
+    assert client.post("/query", json=dict(payload, lab_unit="%")).json()["patient_count"] == 10
+    assert client.post("/query", json=dict(payload, lab_unit="mmol/mol")).json() == SUPPRESSED
+    labs = client.get("/codes").json()["lab_codes"]
+    assert next(r["units"] for r in labs if r["code"] == "demo-lab") == ["%", "mmol/mol"]
+
+
+def test_demo_endpoints(monkeypatch, tmp_path):
+    monkeypatch.setenv("CLINQUERY_DB", str(tmp_path / "missing.db"))
+    monkeypatch.setenv("CLINQUERY_REPORT", str(tmp_path / "missing.json"))
+    with TestClient(app) as client:
+        checks = client.get("/demo/bad-inputs").json()
+        assert checks["pii_leak_detected"] is False
+        assert sorted(t["status"] for t in checks["tests"]) == ["caught"] * 4 + ["suppressed"]
+        attack = client.get("/demo/differencing-attack").json()
+        a, b = attack["query_a"]["count"], attack["query_b"]["count"]
+        assert attack["fictional"] and a >= 10 and b >= 10
+        assert a - b == attack["difference"] == 1

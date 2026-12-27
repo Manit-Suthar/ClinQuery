@@ -15,3 +15,18 @@ Install requirements.txt and start the local API with `python -m uvicorn src.api
 In /query, diagnosis can occur on any date. Drug age and temporal filters use the earliest matching drug, or the earliest medication if no drug filter is supplied. Lab filters apply to the same observation. An omitted lab code allows any observation code. The comparison operator and value must be supplied together. Generic-name matching is case-insensitive.
 
 The temporary synthetic demo passed all five checks. The pytest suite passed four cases. Next steps are the UI, one-page report and presentation demo.
+
+## Phase 3
+
+The React and Vite dashboard provides data quality, research funnel, query builder and privacy demo views. The overview counts all four inputs, including patient records, for 1,891,032 raw rows. The tiny-cohort preset uses a minimum age of 150 to exercise suppression. The one-page report and presentation remain next steps.
+
+Run these commands from the project root in separate terminals.
+
+```sh
+.venv/bin/python -m uvicorn src.api:app
+cd frontend && npm install && npm run dev
+```
+
+The UI uses VITE_API_URL or http://127.0.0.1:8000. Numeric comparisons require a lab code. GET /codes includes units. POST /query uses a sole unit automatically and requires a selection for mixed units. Suppressed responses withhold the count. Both /demo endpoints use fictional data. The differencing example illustrates disclosure risk, and its three defenses are proposals.
+
+Six pytest cases passed. Chrome verified all four views, both presets and the synthetic checks.
