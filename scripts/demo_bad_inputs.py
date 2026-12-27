@@ -1,5 +1,6 @@
 """Run with python scripts/demo_bad_inputs.py from the project environment."""
 import csv
+import json
 import os
 import sys
 import tempfile
@@ -60,6 +61,19 @@ def main():
                 raise RuntimeError("Privacy marker detected")
             if caught != dict.fromkeys(BAD, 1) or attack.json() != SUPPRESSED:
                 raise RuntimeError("Unexpected demo outcome")
+            if "--json" in sys.argv:
+                actions = {
+                    "wrong_hba1c_unit": "Required percent units and rejected the row.",
+                    "invalid_date": "Rejected February 30 during calendar validation.",
+                    "unknown_patient": "Rejected the observation with no matching patient.",
+                    "non_numeric_hba1c": "Rejected the nonnumeric measurement.",
+                }
+                tests = [dict(name=reason, injected=label, handled=actions[reason], status="caught")
+                         for reason, label in BAD.items()]
+                tests.append(dict(name="privacy_threshold", injected="Rare diagnosis query",
+                                  handled="Withheld the small cohort count.", status="suppressed"))
+                print(json.dumps(dict(tests=tests, pii_leak_detected=False)))
+                return
             for reason, label in BAD.items():
                 print(f"{label} — rejected ({reason})")
             print("Small-cohort query — suppressed")

@@ -62,10 +62,12 @@ print(
 print("\n=== ORPHAN CHECK (PATIENT NOT IN patients.csv) ===")
 for f in ["conditions.csv", "medications.csv", "observations.csv"]:
     orphans = con.execute(
-        f"""
-        SELECT COUNT(*) FROM read_csv_auto('{os.path.join(folder, f)}', all_varchar=true) t
-        LEFT ANTI JOIN read_csv_auto('{os.path.join(folder, "patients.csv")}', all_varchar=true) p
-        ON t.PATIENT = p.Id
         """
+        SELECT COUNT(*) FROM read_csv_auto(?, all_varchar=true) t
+        WHERE NOT EXISTS (
+            SELECT 1 FROM read_csv_auto(?, all_varchar=true) p WHERE p.Id = t.PATIENT
+        )
+        """,
+        [os.path.join(folder, f), os.path.join(folder, "patients.csv")],
     ).fetchone()[0]
     print(f"{f} orphan rows: {orphans:,}")
