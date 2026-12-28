@@ -326,10 +326,130 @@ def catalog(search: str = ""):
 class InterpretationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     question: str = Field(min_length=1, max_length=400)
+    mode: Literal["offline", "ai"] = "offline"
+    external_opt_in: bool = False
+
+
+@app.get("/interpret/status")
+def interpret_status():
+    from .ai_interpret import ai_provider_status
+
+    return ai_provider_status()
+
+
+@app.get("/recommendations")
+def recommendations():
+    from .ai_interpret import research_recommendations
+
+    return {"recommendations": research_recommendations()}
+
+
+def _run_ai_interpretation(question: str, external_opt_in: bool, provider=None):
+    from .ai_interpret import (
+        GeminiInterpretationProvider,
+        screen_question,
+        validate_ai_payload,
+    )
+
+    if not external_opt_in:
+        raise HTTPException(
+            400,
+            "Explicit opt-in is required before sending a research question to an external AI provider.",
+        )
+
+    blocked_reason = screen_question(question)
+    if blocked_reason is not None:
+        return {
+            "status": "blocked",
+            "method": "ai",
+            "provider_status": "blocked_locally",
+            "requires_review": True,
+            "auto_executed": False,
+            "definition": None,
+            "blocked_reason": blocked_reason,
+            "message": (
+                "Question was blocked locally before transmission because it may contain "
+                "identifying information, individual-record requests, or unsafe instructions."
+            ),
+        }
+
+    active_provider = provider or GeminiInterpretationProvider()
+    if not active_provider.is_configured():
+        return {
+            "status": "unavailable",
+            "method": "ai",
+            "provider": active_provider.name,
+            "provider_status": "credentials_missing",
+            "requires_review": True,
+            "auto_executed": False,
+            "definition": None,
+            "message": (
+                "External AI credentials are not configured (set GEMINI_API_KEY or GOOGLE_API_KEY). "
+                "No text was transmitted. Switch to offline interpretation to continue."
+            ),
+        }
+
+    try:
+        raw_payload = active_provider.interpret(question)
+    except Exception:
+        return {
+            "status": "unavailable",
+            "method": "ai",
+            "provider": active_provider.name,
+            "provider_status": "provider_error",
+            "requires_review": True,
+            "auto_executed": False,
+            "definition": None,
+            "message": (
+                "The external AI provider could not complete interpretation. "
+                "Switch to offline interpretation or try again."
+            ),
+        }
+
+    definition, note = validate_ai_payload(raw_payload)
+    if definition is None:
+        return {
+            "status": "clarify",
+            "method": "ai",
+            "provider": active_provider.name,
+            "provider_status": "ok",
+            "requires_review": True,
+            "auto_executed": False,
+            "definition": None,
+            "message": note,
+        }
+
+    try:
+        validated = Filters.model_validate(definition).model_dump(mode="json", exclude_defaults=True)
+    except ValueError:
+        return {
+            "status": "clarify",
+            "method": "ai",
+            "provider": active_provider.name,
+            "provider_status": "ok",
+            "requires_review": True,
+            "auto_executed": False,
+            "definition": None,
+            "message": "The AI-proposed filters were contradictory or invalid. Please clarify the question.",
+        }
+
+    return {
+        "status": "review",
+        "method": "ai",
+        "provider": active_provider.name,
+        "provider_status": "ok",
+        "requires_review": True,
+        "auto_executed": False,
+        "definition": validated,
+        "message": note,
+    }
 
 
 @app.post("/interpret")
 def interpret_question(body: InterpretationRequest):
+    if body.mode == "ai":
+        return _run_ai_interpretation(body.question, body.external_opt_in)
+
     from .interpret import interpret
 
     parameters = interpret(body.question)
@@ -340,9 +460,62 @@ def interpret_question(body: InterpretationRequest):
             parameters = None
         else:
             return {"status": "review", "method": "offline", "definition": validated,
+                    "requires_review": True, "auto_executed": False,
                     "message": "Review the structured filters before running the query."}
     return {"status": "clarify", "method": "offline", "definition": None,
+            "requires_review": True, "auto_executed": False,
             "message": "Use an explicit diagnosis such as type 2 diabetes or prediabetes, metformin, and a numeric HbA1c percent threshold. Unsupported text was discarded."}
+
+
+def _active_run_id() -> str:
+    with connect() as db:
+        return db.execute("SELECT run_id FROM build_metadata").fetchone()[0]
+
+
+@app.get("/intelligence/summary")
+def intelligence_summary():
+    from .intelligence import CONFIG_VERSION, get_cached_analysis, store_cached_analysis
+
+    run_id = _active_run_id()
+    cached = get_cached_analysis(run_id)
+    if cached is not None:
+        return {"status": "ready", **cached}
+
+    # Check if a matching local report file exists for the default artifact path.
+    db_path, report_path = artifact_pair()
+    candidate = report_path.parent / "intelligence_report.json"
+    if active_pair() is None and candidate.is_file():
+        try:
+            disk_report = json.loads(candidate.read_text(encoding="utf-8"))
+            if (
+                disk_report.get("dataset_run_id") == run_id
+                and disk_report.get("config_version") == CONFIG_VERSION
+            ):
+                store_cached_analysis(disk_report)
+                return {"status": "ready", **disk_report}
+        except (OSError, ValueError, TypeError):
+            pass
+
+    return {
+        "status": "not_run",
+        "dataset_run_id": run_id,
+        "config_version": CONFIG_VERSION,
+        "message": "No anomaly analysis cached for the active dataset run. Run analysis to inspect aggregate findings.",
+    }
+
+
+@app.post("/intelligence/analyze")
+def intelligence_analyze():
+    from .intelligence import analyze_database, get_cached_analysis, store_cached_analysis
+
+    with connect() as db:
+        run_id = db.execute("SELECT run_id FROM build_metadata").fetchone()[0]
+        cached = get_cached_analysis(run_id)
+        if cached is not None:
+            return {"status": "ready", **cached}
+        report = analyze_database(db)
+    store_cached_analysis(report)
+    return {"status": "ready", **report}
 
 
 @app.post("/research/receipt")
