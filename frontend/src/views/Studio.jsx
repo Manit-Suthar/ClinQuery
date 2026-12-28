@@ -1,130 +1,329 @@
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { request } from "../api";
 
-async function studioRequest(path, token, body) {
-  const response = await fetch(api + "/pipeline" + path, {
-    method: body === undefined ? "GET" : "POST",
-    headers: { "Content-Type": "application/json", "X-ClinQuery-Studio-Token": token },
-    body: JSON.stringify(body),
-  });
-  const json = await response.json();
-  if (!response.ok) throw new Error(json.detail || "Pipeline request failed.");
-  return json;
+function Unlock({ setToken }) {
+  const [error, setError] = useState("");
+  async function unlock(event) {
+    event.preventDefault();
+    const key = event.target.elements.key.value.trim();
+    event.target.reset();
+    try {
+      await request("/pipeline/options", undefined, {
+        headers: { "X-ClinQuery-Studio-Token": key },
+      });
+      setToken(key);
+    } catch {
+      setError("Access denied. Use the current local launcher.");
+    }
+  }
+  return (
+    <section className="guide">
+      <h2>Local access required</h2>
+      <p>
+        Use the browser tab opened by the local launcher. If you refreshed it,
+        unlock imports with the current private token.
+      </p>
+      <form onSubmit={unlock}>
+        <label>
+          Studio token
+          <input required type="password" name="key" autoComplete="off" />
+        </label>
+        <button className="action">Unlock imports</button>
+      </form>
+      <p role="alert">{error}</p>
+    </section>
+  );
 }
 
-export default function Studio({ activate }) {
-  const [enabled, setEnabled] = useState(null);
-  const [token, setToken] = useState("");
-  const [datasets, setDatasets] = useState([]);
-  const [dataset, setDataset] = useState("");
-  const [shift, setShift] = useState(false);
-  const [validated,setValidated]=useState(false);
-  const [job, setJob] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(api + "/studio-status", { signal: controller.signal })
-      .then(response => response.ok ? response.json() : Promise.reject())
-      .then(data => setEnabled(data.enabled))
-      .catch(() => {
-        if (!controller.signal.aborted) setEnabled(false);
-      });
-    return () => controller.abort();
-  }, []);
-
-  async function execute(operation) {
-    setBusy(true);
+export default function Studio({
+  enabled,
+  options,
+  admin,
+  activate,
+  stats,
+  sample,
+  setToken,
+}) {
+  const [source, setSource] = useState(""),
+    [files, setFiles] = useState([]);
+  const [confirmed, confirm] = useState(false),
+    [valid, validate] = useState(false),
+    [shift, setShift] = useState(false);
+  const [job, setJob] = useState(null),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  function reset() {
+    validate(false);
+    setJob(null);
     setError("");
-    try { await operation(); }
-    catch (failure) { setError(failure.message); }
-    finally { setBusy(false); }
+    setShift(false);
   }
-
+  useEffect(() => {
+    if (options && !source) setSource(options.datasets[0] || "upload");
+  }, [options, source]);
+  useEffect(() => {
+    if (sample && !busy) {
+      reset();
+      confirm(false);
+      setSource("root");
+    }
+  }, [sample]);
   useEffect(() => {
     if (job?.state !== "running") return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const latest = await studioRequest("/runs/" + job.id, token);
-        if (!cancelled) setJob(latest);
-      } catch (failure) {
-        if (!cancelled) setError(failure.message);
+    const timer = setTimeout(
+      () =>
+        admin("/runs/" + job.id)
+          .then((next) => {
+            setJob(next);
+            setBusy(next.state === "running");
+            if (next.state === "failed")
+              setError(next.error + " The active dataset is unchanged.");
+          })
+          .catch((e) => {
+            setBusy(false);
+            setError(e.message);
+          }),
+      800,
+    );
+    return () => clearTimeout(timer);
+  }, [job, admin]);
+  const upload = source === "upload";
+  const names = Object.keys(options?.columns || {});
+  const ordered = names.map((name) => files.find((f) => f.name === name));
+  const issues = files.some((f) => !names.includes(f.name))
+    ? "Unexpected filename. Select only the four listed CSVs."
+    : new Set(files.map((f) => f.name)).size !== files.length
+      ? "Duplicate file selection."
+      : ordered.some((f) => !f)
+        ? "Select all four files together."
+        : files.some((f) => !f.size || f.size > options.limits.file) ||
+            files.reduce((n, f) => n + f.size, 0) > options?.limits.total
+          ? "Empty file or size limit exceeded."
+          : "";
+  async function perform(fn) {
+    setBusy(true);
+    setError("");
+    try {
+      const next = await fn();
+      if (next?.state === "running") {
+        setJob(next);
+        return;
       }
-    }, 700);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [job, token]);
-
-  const stages = ["validating", "patients", "conditions", "medications", "observations", "finalizing"];
-  const current = stages.indexOf(job?.stage);
-  return <section className="studio">
-    <header className="study-intro"><div><h1>Pipeline Studio</h1>
-    <p>Validate four source files, build a private candidate and activate it for research.</p></div></header>
-    <ol className="stage-ledger" aria-label="Pipeline stages">
-      {stages.map((stage,index)=><li key={stage} aria-current={current===index ? "step" : undefined}
-        data-complete={job?.state==="ready" || current>index}>{stage}</li>)}
-    </ol>
-    {enabled !== true ? <div className="studio-step">
-      {enabled === null ? <p role="status">Checking local Studio…</p> : <>
-        <h3>Start the Studio-enabled API</h3>
-        <p>Stop the existing API first, then run this from the project root and reload this page.</p>
-        <pre>.venv/bin/python -m scripts.start_studio --input-dir ./coherent-clinical-data-csv</pre>
-      </>}
-    </div> : <div className="studio-layout">
-    <div className="studio-step">
-    <h3>1. Connect and validate</h3>
-    <p>The launcher writes your private token to <code>outputs/.studio-token</code>.</p>
-    <label>Local Studio token<input type="password" autoComplete="off" value={token}
-      onChange={e => setToken(e.target.value)} disabled={job?.state === "running"}/></label>
-    <button className="action" disabled={!token || busy || job?.state === "running"}
-      onClick={() => execute(async () => {
-        const result = await studioRequest("/datasets", token);
-        setDatasets(result.datasets);
-        setDataset(result.datasets[0] || "");
-        const {runs}=await studioRequest("/runs", token);
-        if(runs.length) setJob(runs[0]);
-        if (!result.datasets.length) setError("No approved folders contain all four inputs.");
-      })}>Find approved folders</button>
-    {!!datasets.length && <>
-      <label>Approved folder<select disabled={busy || job?.state === "running"} value={dataset} onChange={e => {setDataset(e.target.value);setValidated(false);}}>
-        {datasets.map((id, i) => <option key={id} value={id}>{id === "root" ? "Configured root" : "Approved folder " + (i + 1)}</option>)}
-      </select></label>
-      <label className="studio-checkbox"><input type="checkbox" disabled={busy || job?.state === "running"} checked={shift} onChange={e => setShift(e.target.checked)}/> Shift dates per patient</label>
-      <button type="button" disabled={busy || job?.state === "running"} onClick={() => execute(async () => {
-        setValidated(false);
-        await studioRequest("/validate", token, {dataset,shift_dates:shift});
-        setValidated(true);
-      })}>Validate headers</button>
-      {validated && <p role="status">All four required headers passed.</p>}
-      <button className="action" disabled={busy || job?.state === "running"}
-        onClick={() => execute(async () => {
-          setJob(null);
-          setJob(await studioRequest("/runs", token, {dataset, shift_dates:shift}));
-        })}>
-        Build candidate
-      </button>
-    </>}
-    {error && <p className="alert" role="alert">{error}</p>}
-    {error && job?.state === "running" && <button onClick={()=>{setError("");setJob({...job});}}>Resume polling</button>}
-    </div>
-    <div className="studio-step">
-    <h3>2. Review and activate</h3>
-    {!job && <p>Processing progress and validation results will appear here.</p>}
-    {job && <div className="translation" aria-live="polite">
-      <strong>{job.state === "ready" ? "Validated candidate" : job.state+" · "+job.stage}</strong><p>{job.rows.toLocaleString()} rows processed in this stage · {job.elapsed_seconds}s elapsed</p>
-      {job.error && <p className="alert">{job.error}</p>}
-      {job.state === "ready" && <>
-        <details><summary>Review normalization and rejections</summary>
-          <pre>{JSON.stringify({normalization:job.normalization,rejections:job.rejections},null,2)}</pre>
-        </details>
-        <button className="action" disabled={busy} onClick={() => execute(async () => {
-          await studioRequest("/runs/" + job.id + "/activate", token, {});
-          activate();
-        })}>Activate dataset</button>
-      </>}
-    </div>}
-    </div>
-    </div>}
-  </section>;
+    } catch (e) {
+      setError(e.message);
+    }
+    setBusy(false);
+  }
+  async function check() {
+    if (!upload) await admin("/validate", { dataset: source });
+    else
+      for (const file of ordered) {
+        const header = (await file.slice(0, 65536).text())
+          .split(/\r?\n/)[0]
+          .split(",")
+          .map((h) => h.replace(/^"|"$/g, ""));
+        const missing = options.columns[file.name].filter(
+          (col) => !header.includes(col),
+        );
+        if (missing.length)
+          throw Error(file.name + " needs " + missing.join(", "));
+        if (new Set(header).size !== header.length)
+          throw Error(file.name + " has duplicate columns.");
+      }
+    validate(true);
+  }
+  function process() {
+    setJob(null);
+    if (!upload) return admin("/runs", { dataset: source, shift_dates: shift });
+    return admin("/upload?shift_dates=" + shift, new Blob(ordered), {
+      "X-Synthetic-Only": "confirmed",
+      "X-CSV-Files": JSON.stringify(ordered.map((f) => [f.name, f.size])),
+    });
+  }
+  async function useDataset() {
+    await admin("/runs/" + job.id + "/activate", {});
+    activate(job.comparison);
+  }
+  return (
+    <>
+      <header className="study-intro">
+        <div>
+          <h1>Import Data</h1>
+          <p>
+            Use synthetic data only.{" "}
+            {stats
+              ? "Your current dataset stays active until you choose the new one."
+              : "No processed dataset is active."}
+          </p>
+        </div>
+      </header>
+      {!enabled ? (
+        <p>
+          Imports are disabled on this service. Use the local app for data
+          processing.
+        </p>
+      ) : !options ? (
+        <Unlock setToken={setToken} />
+      ) : (
+        <>
+          <fieldset disabled={busy} className="import">
+            <h2>1. Select a dataset</h2>
+            <p>
+              {options.sample
+                ? "Sample dataset available"
+                : "Sample dataset unavailable"}
+            </p>
+            <div className="actions">
+              {[...options.datasets, "upload"].map((id, i) => (
+                <button
+                  className="secondary"
+                  key={id}
+                  aria-pressed={source === id}
+                  onClick={() => {
+                    reset();
+                    confirm(false);
+                    setSource(id);
+                  }}
+                >
+                  {id === "upload"
+                    ? "Select four CSV files"
+                    : id === "root" && options.sample
+                      ? "Supplied sample dataset"
+                      : "Approved folder " + (i + 1)}
+                </button>
+              ))}
+            </div>
+            {upload && (
+              <>
+                <label>
+                  Choose CSV files
+                  <input
+                    type="file"
+                    multiple
+                    accept=".csv"
+                    onChange={(e) => {
+                      reset();
+                      confirm(false);
+                      setFiles([...e.target.files]);
+                    }}
+                  />
+                </label>
+                <p>
+                  Up to {options.limits.file / 2 ** 20} MiB each and{" "}
+                  {options.limits.total / 2 ** 20} MiB combined.
+                </p>
+                {issues && <p role="alert">{issues}</p>}
+              </>
+            )}
+            <ul className="files">
+              {names.map((name, i) => (
+                <li key={name}>
+                  <b>{name}</b>
+                  <span>
+                    {upload
+                      ? ordered[i]
+                        ? ordered[i].size.toLocaleString() + " bytes"
+                        : "Missing"
+                      : "Available"}
+                  </span>
+                  <span>
+                    {valid
+                      ? "Headers verified"
+                      : options.columns[name].join(", ")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                onChange={(e) => {
+                  reset();
+                  confirm(e.target.checked);
+                }}
+              />
+              I confirm these records are synthetic.
+            </label>
+            <button
+              className="action"
+              disabled={
+                !source || !confirmed || valid || Boolean(upload && issues)
+              }
+              onClick={() => perform(check)}
+            >
+              {valid ? "Files validated" : "Validate files"}
+            </button>
+            {valid && (
+              <section>
+                <h2>2. Choose privacy settings</h2>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={shift}
+                    onChange={(e) => {
+                      setShift(e.target.checked);
+                      setJob(null);
+                    }}
+                  />
+                  Protect patient dates
+                </label>
+                <p>
+                  Moves each patient’s dates together and preserves the time
+                  between events. Changing this setting requires processing
+                  again.
+                </p>
+                <button className="action" onClick={() => perform(process)}>
+                  Process dataset
+                </button>
+              </section>
+            )}
+          </fieldset>
+          {busy && (
+            <p className="notice" role="status">
+              {job?.state === "running"
+                ? job.stage +
+                  " · " +
+                  job.rows.toLocaleString() +
+                  " rows processed"
+                : "Working…"}
+            </p>
+          )}
+          {error && (
+            <p className="alert" role="alert">
+              {error}
+            </p>
+          )}
+          {job?.state === "ready" && (
+            <section className="guide">
+              <h2>3. Review results</h2>
+              <p>
+                Processed in {job.elapsed_seconds}s · Date protection{" "}
+                {job.dates_shifted ? "on" : "off"}
+              </p>
+              {Object.entries(job.tables).map(([table, row]) => (
+                <p key={table}>
+                  {table} · {row.accepted_rows.toLocaleString()} accepted ·{" "}
+                  {row.rejected_rows.toLocaleString()} rejected
+                </p>
+              ))}
+              {job.rejections.map((r) => (
+                <p key={r.source_file + r.reason}>
+                  {r.source_file} · {r.reason.replaceAll("_", " ")} ·{" "}
+                  {r.row_count}
+                </p>
+              ))}
+              <button
+                className="action"
+                disabled={busy}
+                onClick={() => perform(useDataset)}
+              >
+                Use processed dataset
+              </button>
+            </section>
+          )}
+        </>
+      )}
+    </>
+  );
 }

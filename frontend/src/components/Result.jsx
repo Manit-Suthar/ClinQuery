@@ -67,7 +67,7 @@ export default function Result({ entry, busy, query, stats, research, error }) {
           </motion.svg>
           <div>
             <h2>
-              <Lock /> SUPPRESSED
+              <Lock /> Result hidden for privacy
             </h2>
             <p>{result.reason}</p>
           </div>

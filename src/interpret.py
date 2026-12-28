@@ -30,12 +30,20 @@ def interpret(question):
             definition["diagnosis_mode"] = "all" if diagnosis[2] == "and" else "any"
         rest = rest[diagnosis.end():].strip()
 
+    rest = re.sub(r"^(?:who )?were prescribed metformin\b", "started metformin", rest)
+    older = re.fullmatch(r"(?:who )?started metformin after age ([0-9]{1,3})", rest)
+    if older:
+        # Ages in this dataset are completed years.
+        return dict(definition, drug_name="metformin", min_age_at_drug=int(older[1]) + 1)
+
     medication = re.match(r"(?:who )?started metformin(?: (?:at age|after turning) ([0-9]{1,3})(?: or older)?)?(?= |$)", rest)
     if medication:
         definition["drug_name"] = "metformin"
         if medication[1]:
             definition["min_age_at_drug"] = int(medication[1])
         rest = rest[medication.end():].strip()
+        if rest.startswith("and had "):
+            rest = rest.removeprefix("and ")
 
     lab = re.fullmatch(
         r"(?:(?:who )?had |with )?(?:at least ([1-9][0-9]{0,2}|one|two|three) )?hba1c"

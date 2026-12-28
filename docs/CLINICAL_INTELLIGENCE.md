@@ -105,3 +105,7 @@ Because the supplied dataset has no ground-truth anomaly labels, we **do not** r
 # Run all automated tests (including ML & AI suites)
 .venv/bin/python -m pytest -q
 ```
+
+## Using the final interface
+
+Open Data Quality and choose **Analyze measurements** after activation. Choose **Inspect measurement group** to compare compatible units. Expand **Compare machine learning and statistical methods** for details. Hatched bins can include complementary suppression. Results describe unusual distributions in synthetic data and cannot diagnose illness or certify errors. The interface checks the active version. Hosted demos require a prepared matching report. Research Explorer uses offline interpretation by default and shows when external AI is unavailable.

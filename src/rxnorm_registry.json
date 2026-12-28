@@ -61,7 +61,13 @@
       "type": "SCD"
     },
     "105078": {
-      "status": "unmapped"
+      "ingredients": [
+        "penicillin g"
+      ],
+      "product": "penicillin G 375 MG/ML Injectable Solution",
+      "source": "RxNorm history (obsolete)",
+      "status": "mapped",
+      "type": "SCD"
     },
     "105585": {
       "ingredients": [
@@ -165,7 +171,13 @@
       "type": "SCD"
     },
     "1366343": {
-      "status": "unmapped"
+      "ingredients": [
+        "levonorgestrel"
+      ],
+      "product": "levonorgestrel 0.00354 MG/HR Drug Implant",
+      "source": "RxNorm history (obsolete)",
+      "status": "mapped",
+      "type": "SCD"
     },
     "1367439": {
       "ingredients": [
@@ -277,7 +289,13 @@
       "type": "SCD"
     },
     "1665227": {
-      "status": "unmapped"
+      "ingredients": [
+        "ciprofloxacin"
+      ],
+      "product": "20 ML ciprofloxacin 10 MG/ML Injection",
+      "source": "RxNorm history (obsolete)",
+      "status": "mapped",
+      "type": "SCD"
     },
     "1719286": {
       "ingredients": [
@@ -288,7 +306,13 @@
       "type": "SCD"
     },
     "1723208": {
-      "status": "unmapped"
+      "ingredients": [
+        "alfentanil"
+      ],
+      "product": "10 ML alfentanil 0.5 MG/ML Injection",
+      "source": "RxNorm history (obsolete)",
+      "status": "mapped",
+      "type": "SCD"
     },
     "1729584": {
       "ingredients": [
@@ -539,7 +563,13 @@
       "type": "SCD"
     },
     "198767": {
-      "status": "unmapped"
+      "ingredients": [
+        "pancreatin"
+      ],
+      "product": "pancreatin 600 MG Oral Tablet",
+      "source": "RxNorm history (obsolete)",
+      "status": "mapped",
+      "type": "SCD"
     },
     "200033": {
       "ingredients": [
@@ -1013,7 +1043,14 @@
       "type": "BPCK"
     },
     "749762": {
-      "status": "unmapped"
+      "ingredients": [
+        "ethinyl estradiol",
+        "levonorgestrel"
+      ],
+      "product": "{7 (ethinyl estradiol 0.01 MG Oral Tablet) / 84 (ethinyl estradiol 0.03 MG / levonorgestrel 0.15 MG Oral Tablet) } Pack [Seasonique]",
+      "source": "RxNorm history (obsolete)",
+      "status": "mapped",
+      "type": "BPCK"
     },
     "749785": {
       "ingredients": [
@@ -1026,7 +1063,14 @@
       "type": "BPCK"
     },
     "749882": {
-      "status": "unmapped"
+      "ingredients": [
+        "mestranol",
+        "norethindrone"
+      ],
+      "product": "{7 (inert ingredients 1 MG Oral Tablet) / 21 (mestranol 0.05 MG / norethindrone 1 MG Oral Tablet) } Pack [Norinyl 1+50 28 Day]",
+      "source": "RxNorm history (obsolete)",
+      "status": "mapped",
+      "type": "BPCK"
     },
     "751905": {
       "ingredients": [
@@ -1047,7 +1091,13 @@
       "type": "SCD"
     },
     "757594": {
-      "status": "unmapped"
+      "ingredients": [
+        "norethindrone"
+      ],
+      "product": "{28 (norethindrone 0.35 MG Oral Tablet) } Pack [Jolivette 28 Day]",
+      "source": "RxNorm history (obsolete)",
+      "status": "mapped",
+      "type": "BPCK"
     },
     "789980": {
       "ingredients": [
@@ -1281,5 +1331,5 @@
       "type": "SCD"
     }
   },
-  "version": "07-Dec-2026"
+  "version": "07-Dec-2026+history1"
 }

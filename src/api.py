@@ -1,5 +1,8 @@
 """Local aggregate API. Start with uvicorn src.api:app."""
 import json
+import time
+import asyncio
+from collections import deque
 import os
 import secrets
 import subprocess
@@ -17,13 +20,37 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .metadata import CODE_PATTERNS, PUBLIC_UNITS
 from .normalization import REGISTRY, VERSION
-from .studio import active_pair, configured, router as studio_router
+from .studio import hosted, active_pair, configured, router as studio_router
 from .pipeline import COHORT, FIELDS, NORMALIZATIONS, REASONS
 
 app = FastAPI()
 app.include_router(studio_router)
-app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?",
+origins = [s.strip() for s in os.getenv("CLINQUERY_ORIGINS", "").split(",") if s.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_origin_regex=None if hosted() else r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?",
                    allow_methods=["GET", "POST"], allow_headers=["Content-Type", "X-ClinQuery-Studio-Token", "X-ClinQuery-Run"], expose_headers=["X-ClinQuery-Run"])
+if hosted():
+    # Single-worker demo. Also cap traffic and request sizes at the reverse proxy.
+    requests = deque()
+    capacity = asyncio.Semaphore(4)
+
+    @app.middleware("http")
+    async def limit_demo(request, call_next):
+        if request.url.path == "/health":
+            return await call_next(request)
+        now = time.monotonic()
+        while requests and requests[0] < now - 60:
+            requests.popleft()
+        if len(requests) >= 120 or capacity.locked():
+            return JSONResponse({"detail": "Service busy. Retry shortly."}, status_code=429)
+        requests.append(now)
+        if request.method == "POST":
+            length = request.headers.get("content-length", "")
+            if not length.isdecimal() or len(length) > 5 or int(length) > 8192:
+                return JSONResponse({"detail": "Request too large."}, status_code=413)
+        async with capacity:
+            return await call_next(request)
+
+
 MINIMUM = 10
 SUPPRESSED = {"status": "suppressed", "patient_count": None,
               "reason": "Count is below the minimum cohort threshold (10) to protect patient privacy."}
@@ -47,7 +74,18 @@ def artifact_pair():
 
 
 def connect(db_path=None):
-    return duckdb.connect(str(db_path or artifact_pair()[0]), read_only=True)
+    path, report = artifact_pair()
+    db = duckdb.connect(str(db_path or path), read_only=True)
+    if hosted():
+        try:
+            info = json.loads(report.read_text())
+            expected = (info["run_id"], info["dates_shifted"])
+            if db.execute("SELECT run_id, dates_shifted FROM build_metadata").fetchone() != expected:
+                raise ValueError
+        except (OSError, KeyError, ValueError, TypeError, duckdb.Error):
+            db.close()
+            raise HTTPException(503, "Matching dataset and report unavailable.") from None
+    return db
 
 
 @app.get("/health")
@@ -79,16 +117,17 @@ def stats():
                 raise ValueError
             rejections.append(dict(source_file=r["source_file"], reason=r["reason"],
                                    row_count=int(r["row_count"])))
-        return dict(tables=tables, rejections=rejections, dates_shifted=bool(report["dates_shifted"]),
+        return dict(run_id=metadata[0], duration_seconds=report.get("duration_seconds"), tables=tables, rejections=rejections, dates_shifted=bool(report["dates_shifted"]),
                     normalization_stats={k: int(report["normalization_stats"][k]) for k in NORMALIZATIONS})
     except (OSError, ValueError, TypeError, KeyError, duckdb.Error):
         raise HTTPException(503, "Pipeline database and report must come from the same current run.") from None
 
 
 @app.get("/research-question")
-def research():
+def research(response: Response):
     stages = ("diagnosed", "first_rx", "adults", "qualified")
     with connect() as db:
+        response.headers["X-ClinQuery-Run"] = db.execute("SELECT run_id FROM build_metadata").fetchone()[0]
         counts = db.execute(COHORT + "SELECT " + ", ".join(
             f"(SELECT count(*) FROM {stage})" for stage in stages)).fetchone()
     if min(counts) < MINIMUM:
@@ -334,7 +373,7 @@ class InterpretationRequest(BaseModel):
 def interpret_status():
     from .ai_interpret import ai_provider_status
 
-    return ai_provider_status()
+    return {"configured": False} if hosted() else ai_provider_status()
 
 
 @app.get("/recommendations")
@@ -447,6 +486,8 @@ def _run_ai_interpretation(question: str, external_opt_in: bool, provider=None):
 
 @app.post("/interpret")
 def interpret_question(body: InterpretationRequest):
+    if body.mode == "ai" and hosted():
+        raise HTTPException(403, "External AI is disabled on this host.")
     if body.mode == "ai":
         return _run_ai_interpretation(body.question, body.external_opt_in)
 
@@ -498,6 +539,7 @@ def intelligence_summary():
 
     return {
         "status": "not_run",
+        "can_analyze": not hosted(),
         "dataset_run_id": run_id,
         "config_version": CONFIG_VERSION,
         "message": "No anomaly analysis cached for the active dataset run. Run analysis to inspect aggregate findings.",
@@ -506,6 +548,8 @@ def intelligence_summary():
 
 @app.post("/intelligence/analyze")
 def intelligence_analyze():
+    if hosted():
+        raise HTTPException(403, "Analysis must be prepared by the host.")
     from .intelligence import analyze_database, get_cached_analysis, store_cached_analysis
 
     with connect() as db:

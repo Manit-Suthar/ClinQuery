@@ -5,6 +5,8 @@ import {
   ArrowLeft,
   ArrowRight,
 } from "lucide-react";
+import { official } from "./Console";
+import { downloadReceipt } from "../api";
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import AnimatedNumber, {
@@ -25,7 +27,7 @@ const stages = [
   ],
   [
     "diagnosed",
-    "Diabetes 44054006",
+    "Type 2 diabetes",
     "Include type 2 diabetes recorded under SNOMED 44054006 at any time, even after the first prescription.",
   ],
   [
@@ -45,7 +47,95 @@ const stages = [
   ],
 ];
 
-export default function Research({ stats, research }) {
+export default function Research({ stats, load, comparison }) {
+  const [research, setResearch] = useState(null),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function run() {
+    setError("");
+    setBusy(true);
+    setResearch(null);
+    try {
+      const result = await load("/research-question");
+      if (stats.run_id && result.runId !== stats.run_id)
+        throw Error("Dataset changed. Refresh to continue.");
+      setResearch(result);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <header className="study-intro">
+        <div>
+          <h1>Challenge Benchmark</h1>
+          <p>
+            Dumroo Problem 3 · Count adults once, using their first prescription
+            and a later blood sugar test.
+          </p>
+        </div>
+      </header>
+      <blockquote>
+        How many patients aged 18 or over when they started metformin, with type
+        2 diabetes, had at least one HbA1c above 5.7% after their first
+        metformin date?
+      </blockquote>
+      <div className="actions">
+        <button className="action" disabled={busy} onClick={run}>
+          {busy ? "Counting…" : "Run benchmark"}
+        </button>
+        {research?.patient_count != null && (
+          <button
+            className="secondary"
+            onClick={() =>
+              downloadReceipt(load, {
+                body: official,
+                runId: research.runId,
+              }).catch((e) => setError(e.message))
+            }
+          >
+            Export research receipt
+          </button>
+        )}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {research && (
+        <div className="answer" role="status">
+          {research.patient_count == null
+            ? "Result hidden for privacy"
+            : research.patient_count.toLocaleString() + " unique patients"}
+        </div>
+      )}
+      {research && comparison && (
+        <p>
+          Same input files · Original {comparison.original} · Protected dates{" "}
+          {comparison.shifted}
+        </p>
+      )}
+      <details className="guide">
+        <summary>Explain calculation</summary>
+        {stages.map(([id, label, detail]) => (
+          <p key={id}>
+            <b>{label}</b> · {detail}
+          </p>
+        ))}
+        <p>
+          For example, starting at 17 and refilling at 19 fails the age rule.
+          Two qualifying tests count once. A later diagnosis still qualifies.
+        </p>
+      </details>
+      <details className="guide">
+        <summary>View research definition</summary>
+        <pre>{JSON.stringify(official, null, 2)}</pre>
+      </details>
+      {research && <Funnel stats={stats} research={research} />}
+    </>
+  );
+}
+
+function Funnel({ stats, research }) {
   const [active, setActive] = useState(0);
   const reduced = useReducedMotion();
   if (!research.funnel || !stats.tables)
@@ -57,107 +147,107 @@ export default function Research({ stats, research }) {
   const [key, label, detail] = stages[active];
   return (
     <>
-      <blockquote>
-        How many patients aged 18 or over when they started metformin, with type
-        2 diabetes, had at least one HbA1c above 5.7% after their first
-        metformin date?
-      </blockquote>
-      <section className="cohort">
-        <div className="between">
-          <h2>
-            <Filter />
-            Cohort narrowing
-          </h2>
-          <div className="pager">
-            <button disabled={!active} onClick={() => setActive(active - 1)}>
-              <ArrowLeft />
-              Prev
-            </button>
-            <button
-              disabled={active === stages.length - 1}
-              onClick={() => setActive(active + 1)}
-            >
-              Next
-              <ArrowRight />
-            </button>
-          </div>
-        </div>
-        {stages.map(([stage, title], i) => {
-          const width = (1000 * counts[stage]) / counts.all;
-          const prior = i ? counts[stages[i - 1][0]] : counts.all;
-          const previous = (1000 * prior) / counts.all;
-          return (
-            <button
-              key={stage}
-              className="cohort-row"
-              aria-pressed={active === i}
-              onClick={() => setActive(i)}
-            >
-              <span className="mono">{indexLabel(i)}</span>
-              <span>
-                {title}
-                <small>
-                  {i
-                    ? ((counts[stage] / prior) * 100).toFixed(1) +
-                      "% retained · " +
-                      number(prior - counts[stage]) +
-                      " dropped"
-                    : "Starting population"}
-                </small>
-              </span>
-              <svg
-                viewBox="0 0 1000 26"
-                preserveAspectRatio="none"
-                aria-hidden="true"
+      {stats.tables.patients.accepted_rows - research.funnel.diagnosed > 0 &&
+      stats.tables.patients.accepted_rows - research.funnel.diagnosed < 10 ? (
+        <p>Stage comparison hidden for privacy.</p>
+      ) : (
+        <section className="cohort">
+          <div className="between">
+            <h2>
+              <Filter />
+              Cohort narrowing
+            </h2>
+            <div className="pager">
+              <button disabled={!active} onClick={() => setActive(active - 1)}>
+                <ArrowLeft />
+                Prev
+              </button>
+              <button
+                disabled={active === stages.length - 1}
+                onClick={() => setActive(active + 1)}
               >
-                <defs>
-                  <pattern
-                    id={"loss" + i}
-                    width="9"
-                    height="9"
-                    patternUnits="userSpaceOnUse"
-                  >
-                    <path
-                      d="M0 9L9 0"
-                      stroke="var(--secondary)"
-                      strokeWidth="1.5"
-                    />
-                  </pattern>
-                </defs>
-                <rect width="1000" height="26" fill="var(--surface)" />
-                <motion.rect
-                  fill="var(--forest)"
-                  height="26"
-                  initial={{ width: 0 }}
-                  animate={{ width }}
-                />
-                <motion.rect
-                  x={width}
-                  height="26"
-                  width={previous - width}
-                  fill={"url(#loss" + i + ")"}
-                  animate={{ opacity: active === i ? 0.62 : 0.16 }}
-                />
-              </svg>
-              <b>{number(counts[stage])}</b>
-            </button>
-          );
-        })}
-        <div className="stage-note" aria-live="polite">
-          <div className="display">
-            <AnimatedNumber value={counts[key]} />
+                Next
+                <ArrowRight />
+              </button>
+            </div>
           </div>
-          <motion.div
-            key={key}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduced ? 0 : 0.32 }}
-          >
-            <h3>{label}</h3>
-            <p>{detail}</p>
-          </motion.div>
-        </div>
-      </section>
+          {stages.map(([stage, title], i) => {
+            const width = (1000 * counts[stage]) / counts.all;
+            const prior = i ? counts[stages[i - 1][0]] : counts.all;
+            const previous = (1000 * prior) / counts.all;
+            return (
+              <button
+                key={stage}
+                className="cohort-row"
+                aria-pressed={active === i}
+                onClick={() => setActive(i)}
+              >
+                <span className="mono">{indexLabel(i)}</span>
+                <span>
+                  {title}
+                  <small>
+                    {i
+                      ? ((counts[stage] / prior) * 100).toFixed(1) +
+                        "% retained · " +
+                        number(prior - counts[stage]) +
+                        " dropped"
+                      : "Starting population"}
+                  </small>
+                </span>
+                <svg
+                  viewBox="0 0 1000 26"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <pattern
+                      id={"loss" + i}
+                      width="9"
+                      height="9"
+                      patternUnits="userSpaceOnUse"
+                    >
+                      <path
+                        d="M0 9L9 0"
+                        stroke="var(--secondary)"
+                        strokeWidth="1.5"
+                      />
+                    </pattern>
+                  </defs>
+                  <rect width="1000" height="26" fill="var(--surface)" />
+                  <motion.rect
+                    fill="var(--forest)"
+                    height="26"
+                    initial={{ width: 0 }}
+                    animate={{ width }}
+                  />
+                  <motion.rect
+                    x={width}
+                    height="26"
+                    width={previous - width}
+                    fill={"url(#loss" + i + ")"}
+                    animate={{ opacity: active === i ? 0.62 : 0.16 }}
+                  />
+                </svg>
+                <b>{number(counts[stage])}</b>
+              </button>
+            );
+          })}
+          <div className="stage-note" aria-live="polite">
+            <div className="display">
+              <AnimatedNumber value={counts[key]} />
+            </div>
+            <motion.div
+              key={key}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reduced ? 0 : 0.32 }}
+            >
+              <h3>{label}</h3>
+              <p>{detail}</p>
+            </motion.div>
+          </div>
+        </section>
+      )}
       <section className="guide">
         <div className="between">
           <h2>Illustrative boundary cases</h2>

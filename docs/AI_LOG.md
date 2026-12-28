@@ -43,3 +43,9 @@ Added `src/ai_interpret.py` with a provider abstraction for optional Gemini REST
 ## Final audit & privacy hardening
 
 During the final privacy audit, we identified that checking observation counts alone (`>= 10`) would not protect a subgroup or histogram bin where many observations belonged to `< 10` distinct patients, and that a single suppressed histogram bin or single suppressed agreement complement could be reconstructed by subtraction. Upgraded `src/intelligence.py` (`clinquery-iforest-v2`) with distinct-patient subgroup/bin checks, secondary histogram suppression, complementary agreement suppression, and `resource.getrusage` process peak RSS reporting. Also tightened `screen_question()` in `src/ai_interpret.py` from regex blocklisting alone to a conservative cohort-intent and approved-vocabulary gate.
+
+## Final product refinement
+
+Codex inspected the official brief, backend, browser behavior and existing tests. It replaced the initial answer screen with guided navigation, added secure local imports and repaired unsupported question phrasing. The first manual-query screenshot was misread as 1,282 during a count animation. A receipt and separate SQL aggregation agreed on 1,308. Removed numerical interpolation and added an explicit receipt assertion. The initial credential-free idea was constrained to a short-lived, single-use loopback launch exchange. Hosted administration stays disabled.
+
+Codex checked the eight obsolete medication concepts against NLM historical definitions and excluded placebo ingredients. It retained separate enzyme and clearance units because matching labels alone cannot establish measurement equivalence. Optional Gemini was tested with doubles only.

@@ -12,6 +12,13 @@ import { motion, useReducedMotion } from "framer-motion";
 import Differencing from "../components/Differencing";
 import { indexLabel } from "../components/AnimatedNumber";
 
+const risks = {
+  wrong_hba1c_unit: "A different unit changes the threshold.",
+  invalid_date: "An impossible day breaks event ordering.",
+  unknown_patient: "The record cannot be linked safely.",
+  non_numeric_hba1c: "Text cannot be compared with a number.",
+  privacy_threshold: "A tiny group could identify someone.",
+};
 function Audit({ report }) {
   const reduced = useReducedMotion();
   const [visible, setVisible] = useState(reduced ? report.tests.length : 1);
@@ -34,14 +41,22 @@ function Audit({ report }) {
             {test.status === "caught" ? <FileWarning /> : <ShieldAlert />}
             {test.injected}
           </b>
-          <span>{test.handled}</span>
+          <span>
+            {risks[test.name]} Expected to{" "}
+            {test.name === "privacy_threshold"
+              ? "hide the count"
+              : "reject the row"}
+            . Observed — {test.handled}
+          </span>
           <motion.b
-            className={"mono " + (test.status === "caught" ? "" : "alert")}
+            className={"mono " + (test.status === "failed" ? "alert" : "")}
             initial={reduced ? false : { clipPath: "inset(0 100% 0 0)" }}
             animate={{ clipPath: "inset(0 0% 0 0)" }}
           >
             {test.status === "caught" ? <ShieldCheck /> : <Lock />}
-            {test.status}
+            {["caught", "suppressed"].includes(test.status)
+              ? "Passed"
+              : "Failed"}
           </motion.b>
         </motion.div>
       ))}
@@ -93,15 +108,32 @@ export default function Privacy({ load }) {
   }
   return (
     <>
-      <header className="study-intro"><div><h1>Privacy Lab</h1>
-      <p>Live queries suppress small cohorts. The verification suite uses synthetic inputs. The attack simulator compares fictional policies.</p></div></header>
-      <Transform />
+      <header className="study-intro">
+        <div>
+          <h1>Privacy &amp; Safety</h1>
+          <p>
+            Clinical histories can identify people. ClinQuery removes names and
+            addresses and replaces identifiers with stable codes within each
+            dataset. Researchers see group counts only. Groups below ten are
+            hidden to reduce identification risk.
+          </p>
+        </div>
+      </header>
+      <p>
+        Optional date protection moves each patient’s dates together. Patterns
+        can still reveal identities. These protections do not guarantee
+        anonymity.
+      </p>
+      <details className="guide">
+        <summary>How identifiers are replaced</summary>
+        <Transform />
+      </details>
       <section className="verification">
         <div className="between">
           <div>
             <h2>
               <ShieldCheck />
-              Automated bad-input verification
+              Safety checks
             </h2>
             <p>
               Test invalid records and a small-cohort query on synthetic data.
@@ -109,7 +141,7 @@ export default function Privacy({ load }) {
           </div>
           <button className="action" disabled={busy} onClick={verify}>
             <Play />
-            {busy ? "Verifying…" : "Run Verification Suite"}
+            {busy ? "Verifying…" : "Run Safety Tests"}
           </button>
         </div>
         {error && (
@@ -119,6 +151,11 @@ export default function Privacy({ load }) {
         )}
         {report && <Audit report={report} />}
       </section>
+      <p>
+        Two permitted counts can expose a single person by subtraction. Explore
+        this fictional example. The live service does not track every
+        overlapping query.
+      </p>
       {demo && <Differencing demo={demo} />}
     </>
   );

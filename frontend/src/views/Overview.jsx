@@ -1,18 +1,30 @@
-import { BookOpen, ArrowRight, ListChecks } from "lucide-react";
+import { BookOpen, ListChecks } from "lucide-react";
 import { systems, guidance } from "../data/clinicalReference";
 import { motion } from "framer-motion";
-import AnimatedNumber, { number } from "../components/AnimatedNumber";
+import { number } from "../components/AnimatedNumber";
 import Pipeline from "../components/Pipeline";
 import ClinicalIntelligence from "../components/ClinicalIntelligence";
 
 const rules = {
-  medication_mapped_rows: ["RxNorm mapped", "Prescriptions resolved to ingredient names."],
-  medication_combination_rows: ["Combination products", "Prescriptions with multiple verified ingredients."],
-  medication_unmapped_rows: ["Unmapped medications", "Prescriptions searchable by product code."],
-  lab_converted_rows: ["Canonical lab units", "Measurements converted with a reviewed rule."],
+  medication_mapped_rows: [
+    "Drug ingredients",
+    "Prescriptions resolved to ingredient names.",
+  ],
+  medication_combination_rows: [
+    "Combination products",
+    "Prescriptions with multiple verified ingredients.",
+  ],
+  medication_unmapped_rows: [
+    "Unmapped medications",
+    "Prescriptions searchable by product code.",
+  ],
+  lab_converted_rows: [
+    "Compatible lab units",
+    "Convert globulin g/dL to g/L for consistent comparison.",
+  ],
   timestamp_rows: [
     "Calendar dates",
-    "Keep the source date and discard the time and offset.",
+    "Keep the written day so event order never depends on timezone.",
   ],
   metformin_rows: [
     "Metformin mapping",
@@ -20,19 +32,19 @@ const rules = {
   ],
   blank_optional_date_rows: [
     "Optional dates",
-    "Keep blank stop and death dates as null.",
+    "Retain the record without guessing missing end dates.",
   ],
   hba1c_unit_pass_rows: [
     "HbA1c validation",
-    "Accept numeric HbA1c results measured in percent.",
+    "Retain numeric percentages for consistent comparisons.",
   ],
   free_text_values_removed: [
     "Free text removal",
-    "Clear nonnumeric values and retain the observation.",
+    "Remove identifying text while retaining the observation.",
   ],
 };
 
-export default function Overview({ stats, research, openResearch, openStudio, load }) {
+export default function Overview({ stats, go, load }) {
   if (!stats.tables) return <p className="notice alert">{stats.reason}</p>;
   const raw = Object.values(stats.tables).reduce(
     (n, row) => n + row.input_rows,
@@ -42,57 +54,99 @@ export default function Overview({ stats, research, openResearch, openStudio, lo
     (n, row) => (row.reason === "exact_duplicate" ? n + row.row_count : n),
     0,
   );
-  const metrics = [
-    ["Total patients", stats.tables.patients.accepted_rows],
-    ["Raw clinical rows", raw],
-    ["Duplicates removed", duplicates],
+  const accepted = Object.values(stats.tables).reduce(
+    (n, row) => n + row.accepted_rows,
+    0,
+  );
+  const descriptions = [
+    "Patient history",
+    "Diagnoses",
+    "Prescriptions",
+    "Lab measurements",
   ];
   return (
     <>
       <header className="study-intro">
-        <div><h1>From source records to research</h1><p>Follow four clinical tables through validation, normalization and privacy controls.</p></div>
-        <button className="action" onClick={openStudio}>Open Pipeline Studio</button>
-      </header>
-      <div className="hero benchmark-band">
-        <div className="finding">
-          {research.status === "suppressed" ? (
-            <div className="alert">
-              <h1>Suppressed</h1>
-              {research.reason}
-            </div>
-          ) : (
-            <>
-              <div className="hero-count">
-                <AnimatedNumber value={research.patient_count} />
-              </div>
-              <div>
-                <h2>Benchmark cohort</h2>
-                <button className="link" onClick={openResearch}>
-                  View research cohort <ArrowRight />
-                </button>
-              </div>
-            </>
-          )}
+        <div>
+          <h1>Data Quality</h1>
+          <p>
+            Check what changed before you begin research. A protected patient ID
+            links the four files.
+          </p>
         </div>
-        <dl className="metrics">
-          {metrics.map(([label, value]) => (
-            <div key={label}>
-              <dt className="mono">{label}</dt>
-              <dd>{number(value)}</dd>
-            </div>
-          ))}
-        </dl>
+        <button className="action" onClick={() => go(3)}>
+          Open challenge benchmark
+        </button>
+      </header>
+      <p>
+        Dataset version <code>{stats.run_id.slice(0, 8)}</code> · Date
+        protection {stats.dates_shifted ? "on" : "off"} ·{" "}
+        {stats.duration_seconds != null
+          ? stats.duration_seconds + " seconds to process"
+          : "Duration unavailable for this earlier run"}
+      </p>
+      <div className="totals">
+        {[
+          ["Patients", number(stats.tables.patients.accepted_rows)],
+          ["Source records", number(raw)],
+          ["Accepted", number(accepted)],
+          ["Rejected", number(raw - accepted)],
+          ["Retention", ((100 * accepted) / raw).toFixed(2) + "%"],
+        ].map(([label, count]) => (
+          <div key={label}>
+            {label}
+            <strong>{count}</strong>
+          </div>
+        ))}
       </div>
-      <Pipeline tables={stats.tables} />
+      <div className="scroll">
+        <table className="source-table">
+          <thead>
+            <tr>
+              <th>Source</th>
+              <th>Read</th>
+              <th>Accepted</th>
+              <th>Rejected</th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.entries(stats.tables).map(([name, r], i) => (
+              <tr key={name}>
+                <th>
+                  {descriptions[i]} <small>{name}.csv</small>
+                </th>
+                <td>{number(r.input_rows)}</td>
+                <td>{number(r.accepted_rows)}</td>
+                <td>{number(r.rejected_rows)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Removed {number(duplicates)} exact duplicates to prevent double
+        counting. Unknown patient references cannot be linked safely. Invalid
+        dates and invalid HbA1c measurements could change eligibility.
+      </p>
+      {stats.rejections.map((r) => (
+        <p key={r.source_file + r.reason}>
+          {r.source_file} · {r.reason.replaceAll("_", " ")} ·{" "}
+          {number(r.row_count)} rejected
+        </p>
+      ))}
+      <details className="guide">
+        <summary>Explore record flow</summary>
+        <Pipeline tables={stats.tables} />
+      </details>
       <section className="ledger">
         <div className="between">
           <h2>
             <ListChecks />
-            Normalization ledger
+            Data cleaning report
           </h2>
           <span className="mono">Affected rows</span>
         </div>
-        <table aria-label="Normalization ledger">
+        <table aria-label="Data cleaning report">
           <tbody>
             {Object.entries(stats.normalization_stats).map(([key, count]) => {
               const [title, description] = rules[key] || [
@@ -119,7 +173,14 @@ export default function Overview({ stats, research, openResearch, openStudio, lo
           </tbody>
         </table>
       </section>
-      <ClinicalIntelligence load={load} />
+      <p>
+        Names, addresses and source IDs are excluded from every retained record.
+        Unverified drug ingredients stay searchable by product code. The
+        supplied sample has four tests with separate units. Three enzyme tests
+        lack verified equivalence and indexed clearance differs from absolute
+        clearance.
+      </p>
+      <ClinicalIntelligence load={load} version={stats.run_id} />
       <section className="guide">
         <div className="between">
           <h2>

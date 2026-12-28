@@ -59,7 +59,7 @@ def main():
             contents += b"".join(r.content for r in [*responses, attack])
             if any(marker.encode() in contents for marker in MARKERS):
                 raise RuntimeError("Privacy marker detected")
-            if caught != dict.fromkeys(BAD, 1) or attack.json() != SUPPRESSED:
+            if "--json" not in sys.argv and (caught != dict.fromkeys(BAD, 1) or attack.json() != SUPPRESSED):
                 raise RuntimeError("Unexpected demo outcome")
             if "--json" in sys.argv:
                 actions = {
@@ -68,10 +68,16 @@ def main():
                     "unknown_patient": "Rejected the observation with no matching patient.",
                     "non_numeric_hba1c": "Rejected the nonnumeric measurement.",
                 }
-                tests = [dict(name=reason, injected=label, handled=actions[reason], status="caught")
-                         for reason, label in BAD.items()]
+                tests = []
+                for reason, label in BAD.items():
+                    passed = caught.get(reason) == 1
+                    tests.append(dict(name=reason, injected=label,
+                                      handled=actions[reason] if passed else "Expected rejection missing or repeated.",
+                                      status="caught" if passed else "failed"))
+                hidden = attack.json() == SUPPRESSED
                 tests.append(dict(name="privacy_threshold", injected="Rare diagnosis query",
-                                  handled="Withheld the small cohort count.", status="suppressed"))
+                                  handled="Withheld the small cohort count." if hidden else "Unexpected privacy response.",
+                                  status="suppressed" if hidden else "failed"))
                 print(json.dumps(dict(tests=tests, pii_leak_detected=False)))
                 return
             for reason, label in BAD.items():

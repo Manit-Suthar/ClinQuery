@@ -37,3 +37,20 @@ The unshifted and shifted runs used the same four input files. Counts below are 
 The bundled public RxNorm snapshot (07-Dec-2026) verified ingredients for 153 of 161 benchmark product codes using NLM concept properties and direct or indirect IN relationships. Product names retain public strength, form and brand annotations when supplied by RxNorm. The product code stays separate from its normalized ingredients. Coverage was 370,841 mapped rows, including 51,302 combination rows, with 369 unmapped rows. Unmapped codes remain searchable by product code. [NLM RxNorm relationships](https://lhncbc.nlm.nih.gov/RxNav/APIs/api-RxNorm.getRelatedByType.html)
 
 Ten globulin measurements (10834-0) were converted from g/dL to g/L by multiplying by ten using exact decimal arithmetic. Four mixed-unit codes remain. The three enzyme codes retain U/L and [iU]/L separately pending source validation. The clearance code retains indexed and absolute measures separately. There were no unit aliases merged or new rejections on the benchmark. [LOINC globulin units](https://r-details.loinc.org/Community/10834-0.html)
+
+## Historical medication review
+
+The current registry supersedes the earlier 153-product snapshot. The eight missing products were obsolete in RxNorm. We used the historical ingredient and strength records, taking distinct lowercased base names and excluding the inactive pack component “inert ingredients”. No source descriptions were published. Each link below points to the NLM record used.
+
+| Historical product | Generic ingredients |
+| --- | --- |
+| [105078](https://rxnav.nlm.nih.gov/REST/rxcui/105078/historystatus.json) | penicillin G |
+| [1366343](https://rxnav.nlm.nih.gov/REST/rxcui/1366343/historystatus.json) | levonorgestrel |
+| [1665227](https://rxnav.nlm.nih.gov/REST/rxcui/1665227/historystatus.json) | ciprofloxacin |
+| [1723208](https://rxnav.nlm.nih.gov/REST/rxcui/1723208/historystatus.json) | alfentanil |
+| [198767](https://rxnav.nlm.nih.gov/REST/rxcui/198767/historystatus.json) | pancreatin |
+| [749762](https://rxnav.nlm.nih.gov/REST/rxcui/749762/historystatus.json) | ethinyl estradiol and levonorgestrel |
+| [749882](https://rxnav.nlm.nih.gov/REST/rxcui/749882/historystatus.json) | mestranol and norethindrone |
+| [757594](https://rxnav.nlm.nih.gov/REST/rxcui/757594/historystatus.json) | norethindrone |
+
+The refreshed sample mapped all 161 products and 371,210 rows, including 51,452 combination prescriptions. Unreviewed codes in another export can still remain unmapped. Rebuild older artifacts to apply this snapshot. The new run still separates U/L and [iU]/L for 1742-6, 1920-8 and 6768-6 pending source confirmation. For 33914-3, absolute and indexed clearance require different interpretation. No additional conversions were inferred.

@@ -10,6 +10,7 @@ import re
 import secrets
 import sqlite3
 import tempfile
+import time
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -181,11 +182,15 @@ def flush(db, table, batch):
         batch.clear()
 
 
-def validate_header(table, header):
+def required_columns(table):
     required = set(FIELDS[table]) - {"adult_date", "above_threshold", "generic_name", "age_at_start", "ingredients"}
     if table == "medications":
         required.add("DESCRIPTION")
-    if not required.issubset(header) or len(set(header)) != len(header):
+    return required
+
+
+def validate_header(table, header):
+    if not required_columns(table).issubset(header) or len(set(header)) != len(header):
         raise ValueError("invalid_header")
 
 
@@ -237,6 +242,7 @@ def ingest(db, folder, table, identities, key, shift_key, norms, progress):
 
 
 def run(folder, output, report, shift=False, *, progress=None):
+    started = time.monotonic()
     targets = [output.resolve(), report.resolve()]
     inputs = {(folder / (t + ".csv")).resolve() for t in FIELDS}
     if targets[0] == targets[1] or inputs.intersection(targets):
@@ -263,6 +269,7 @@ def run(folder, output, report, shift=False, *, progress=None):
                        for r in db.execute("SELECT * FROM rejections").fetchall()]
             result = dict(run_id=run_id, normalization_version=VERSION, research_count=db.execute(RESEARCH).fetchone()[0], tables=stats,
                           rejections=summary, dates_shifted=shift, normalization_stats=norms)
+        result["duration_seconds"] = round(time.monotonic() - started, 3)
         with tempfile.TemporaryDirectory(dir=report.parent) as report_tmp:
             staged = Path(report_tmp) / "report.json"
             staged.write_text(json.dumps(result, indent=2) + "\n")
@@ -273,8 +280,9 @@ def run(folder, output, report, shift=False, *, progress=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for flag in ("input-dir", "output-db", "report-out"):
-        parser.add_argument("--" + flag, required=True, type=Path)
+    parser.add_argument("--input-dir", required=True, type=Path)
+    parser.add_argument("--output-db", type=Path, default=Path("outputs/clean.duckdb"))
+    parser.add_argument("--report-out", type=Path, default=Path("outputs/pipeline_report.json"))
     parser.add_argument("--shift-dates", action="store_true")
     args = parser.parse_args()
     try:

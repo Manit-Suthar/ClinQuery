@@ -1,3 +1,4 @@
+import { downloadReceipt } from "../api";
 import ResearchInput from "../components/ResearchInput";
 import ClinicalCatalog from "../components/ClinicalCatalog";
 import { useState } from "react";
@@ -16,7 +17,7 @@ import Threshold from "../components/Threshold";
 import { QueryLog } from "../components/QueryTools";
 import Result from "../components/Result";
 
-const official = {
+export const official = {
   diagnosis_code: "44054006",
   drug_name: "metformin",
   lab_code: "4548-4",
@@ -85,7 +86,10 @@ function parameters(form) {
     if (body[field] == null || body[field] === "") delete body[field];
     else if (field !== "lab_value") body[field] = Number(body[field]);
   }
-  if (body.diagnosis_codes) body.diagnosis_codes = body.diagnosis_codes.map(c=>c.trim()).filter(Boolean);
+  if (body.diagnosis_codes)
+    body.diagnosis_codes = body.diagnosis_codes
+      .map((c) => c.trim())
+      .filter(Boolean);
   return body;
 }
 
@@ -93,27 +97,19 @@ export default function Console({
   codes,
   load,
   stats,
-  research,
+  research = {},
   history,
   setHistory,
   saved,
   setSaved,
 }) {
-  const [form, setForm] = useState(() => {
-    const available =
-      codes.diagnosis_codes.some((r) => r.code === official.diagnosis_code) &&
-      codes.drug_names.some((r) => r.generic_name === official.drug_name) &&
-      codes.lab_codes.some(
-        (r) =>
-          r.code === official.lab_code && r.units.includes(official.lab_unit),
-      );
-    return available ? official : { require_lab_after_drug: false };
-  });
+  const [form, setForm] = useState({});
+  const [manual, setManual] = useState(false);
   const [busy, setBusy] = useState(false);
   const [entry, setEntry] = useState(null);
   const [error, setError] = useState("");
-  const [receiptError,setReceiptError]=useState("");
-  const [progression,setProgression]=useState(null);
+  const [receiptError, setReceiptError] = useState("");
+  const [progression, setProgression] = useState(null);
   const labFor = (code) => codes.lab_codes.find((lab) => lab.code === code);
   const unitsFor = (code) => labFor(code)?.units || [];
   const units = unitsFor(form.lab_code);
@@ -123,9 +119,9 @@ export default function Console({
     const reviewed = entry;
     try {
       const result = await load("/research/progression", reviewed.body);
-      setProgression({reviewed, result});
+      setProgression({ reviewed, result });
     } catch (error) {
-      setProgression({reviewed, error:error.message});
+      setProgression({ reviewed, error: error.message });
     }
   }
 
@@ -135,7 +131,8 @@ export default function Console({
     const next = { ...form, [field]: value };
     if (field === "diagnosis_code") delete next.diagnosis_codes;
     if (field === "drug_name") delete next.drug_code;
-    if (field === "require_lab_after_drug" && !value) delete next.max_days_after_drug;
+    if (field === "require_lab_after_drug" && !value)
+      delete next.max_days_after_drug;
     if (field === "lab_code") {
       if (!value) delete next.min_observations;
       const options = unitsFor(value);
@@ -161,6 +158,14 @@ export default function Console({
       setHistory((previous) => [record, ...previous].slice(0, 5));
     }
     try {
+      if (
+        body.lab_code &&
+        labFor(body.lab_code)?.mixed_units &&
+        body.lab_unit == null
+      ) {
+        setError("Select a lab unit for this measurement.");
+        return;
+      }
       if ((body.lab_value == null) != (body.lab_operator == null)) {
         setError("Choose both an operator and a lab value for a comparison.");
         return;
@@ -170,13 +175,23 @@ export default function Console({
         return;
       }
       const data = await load("/query", body);
+      if (stats.run_id && data.runId !== stats.run_id) {
+        setError("Dataset changed. Refresh before continuing.");
+        return;
+      }
       if (data.status === "suppressed") {
-        log({ status: "suppressed", patient_count: null, reason: data.reason }, data.runId);
+        log(
+          { status: "suppressed", patient_count: null, reason: data.reason },
+          data.runId,
+        );
       } else if (
         Number.isInteger(data.patient_count) &&
         data.patient_count >= 10
       ) {
-        log({ patient_count: data.patient_count, lab_unit: data.lab_unit }, data.runId);
+        log(
+          { patient_count: data.patient_count, lab_unit: data.lab_unit },
+          data.runId,
+        );
       } else {
         setError("The API did not return a releasable count.");
       }
@@ -198,21 +213,6 @@ export default function Console({
     }
   }
 
-  async function downloadReceipt() {
-    setReceiptError("");
-    try {
-      const receipt=await load("/research/receipt", entry.body, {
-        headers: {"X-ClinQuery-Run": entry.runId},
-      });
-      const url=URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:"application/json"}));
-      const link=document.createElement("a");
-      link.href=url;
-      link.download="clinquery-research-receipt.json";
-      link.click();
-      setTimeout(()=>URL.revokeObjectURL(url),1000);
-    } catch (failure) {setReceiptError(failure.message);}
-  }
-
   function select(label, field, choices, disabled = false) {
     return (
       <SelectField
@@ -230,165 +230,343 @@ export default function Console({
   return (
     <>
       <header className="study-intro">
-        <div><h1>Build a research cohort</h1><p>Start with a verified study, describe a question, or select your own criteria.</p></div>
-        <button className="action" disabled={busy} onClick={()=>{setForm({});setEntry(null);setError("");}}>Clear filters</button>
+        <div>
+          <h1>Research Explorer</h1>
+          <p>
+            Ask a question or build one with filters. Review the criteria before
+            counting patients.
+          </p>
+        </div>
       </header>
-      <ResearchInput busy={busy} load={load} apply={definition=>{
-        setForm(definition); setEntry(null); setError("");
-      }}/>
-      <ClinicalCatalog busy={busy} load={load} apply={item=>{
-        if(item.system === "Ingredient") change("drug_name", item.ingredient);
-        else if(item.system === "RxNorm"){
-          setForm({...form,drug_code:item.code,drug_name:undefined});
-          setEntry(null);setError("");
-        } else change(item.system === "SNOMED CT" ? "diagnosis_code" : "lab_code", item.code);
-      }}/>
-      <details className="guide">
-        <summary>Saved session definitions</summary>
-        <button onClick={()=>setSaved([...saved.slice(-9),parameters(form)])}>Save current definition</button>
-        {saved.map((definition,index)=><button key={index} disabled={busy} onClick={()=>{
-          setForm(definition);setEntry(null);setError("");
-        }}>Load definition {index+1}</button>)}
-      </details>
-      <div className="presets">
-        {presets.map(([label, Icon, values]) => (
-          <button
-            key={label}
-            disabled={busy}
-            aria-pressed={entry?.label === label}
-            onClick={() => run(values, label)}
-          >
-            <Icon />
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="console">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(form);
-          }}
+      <div className="actions">
+        <button
+          className="secondary"
+          aria-pressed={!manual}
+          onClick={() => setManual(false)}
         >
-          <fieldset disabled={busy}>
-            <div className="between builder-heading">
-              <h2><SlidersHorizontal /> Study criteria</h2>
-            <button className="action">
-              <Play />
-              {busy ? "Running…" : "Run query"}
-            </button>
-            </div>
-            <div className="fields">
-              {select(
-                "Diagnosis code",
-                "diagnosis_code",
-                codes.diagnosis_codes.map((r) => r.code),
-              )}
-              {select(
-                "Drug generic name",
-                "drug_name",
-                codes.drug_names.map((r) => r.generic_name),
-              )}
-              {select(
-                "Lab code",
-                "lab_code",
-                codes.lab_codes.map((r) => r.code),
-              )}
-              {select("Lab unit", "lab_unit", units, !form.lab_code)}
-              {select(
-                "Operator",
-                "lab_operator",
-                [">", ">=", "<", "<=", "="],
-                !form.lab_code,
-              )}
-              <label>
-                Lab value
-                <input
-                  type="number"
-                  step="any"
-                  placeholder="e.g. 5.7"
-                  disabled={!form.lab_code}
-                  value={form.lab_value ?? ""}
-                  onChange={(e) => change("lab_value", e.target.value)}
-                />
-              </label>
-              <Threshold query={query} change={(v) => change("lab_value", v)} />
-              <label>
-                Minimum age at drug
-                <input
-                  type="number"
-                  min="0"
-                  placeholder="e.g. 18"
-                  value={form.min_age_at_drug ?? ""}
-                  onChange={(e) => change("min_age_at_drug", e.target.value)}
-                />
-              </label>
-              <button
-                type="button"
-                className="toggle"
-                role="switch"
-                aria-checked={Boolean(form.require_lab_after_drug)}
-                onClick={() =>
-                  change("require_lab_after_drug", !form.require_lab_after_drug)
-                }
-              >
-                <span>
-                  <motion.i
-                    animate={{ x: form.require_lab_after_drug ? 16 : 0 }}
-                  />
-                </span>
-                Lab must be after first drug date
-              </button>
-            </div>
-
-            <details className="advanced-filters">
-              <summary>Advanced filters</summary>
-              <p>Combine diagnoses, choose a product, or narrow timing and observation counts.</p>
-              <div className="fields">
-              <label>Diagnosis codes (advanced)<input value={form.diagnosis_codes?.join(",") || ""}
-                onChange={e=>{setForm({...form,diagnosis_code:undefined,diagnosis_codes:e.target.value.split(",")});setEntry(null);}}/></label>
-              {select("Diagnosis matching","diagnosis_mode",["any","all"],!form.diagnosis_codes?.length)}
-              <label>Drug product code<input value={form.drug_code || ""} onChange={e=>{
-                setForm({...form,drug_code:e.target.value || undefined,drug_name:undefined});setEntry(null);
-              }}/></label>
-              <label>Maximum days after first drug<input type="number" min="1" max="36500" placeholder="e.g. 90 days"
-                disabled={!form.require_lab_after_drug} value={form.max_days_after_drug ?? ""}
-                onChange={e=>change("max_days_after_drug", e.target.value ? Number(e.target.value) : undefined)}/></label>
-              <label>Minimum observations<input type="number" min="1" max="1000" placeholder="1 by default"
-                disabled={!form.lab_code} value={form.min_observations ?? ""}
-                onChange={e=>change("min_observations", e.target.value ? Number(e.target.value) : undefined)}/></label>
-              </div>
-            </details>
-          </fieldset>
-          <details className="preview">
-            <summary className="mono">Logical query preview</summary>
-            <pre>{JSON.stringify(query, null, 2)}</pre>
-          </details>
-        </form>
-        <Result
+          Ask a question
+        </button>
+        <button
+          className="secondary"
+          aria-pressed={manual}
+          onClick={() => setManual(true)}
+        >
+          Build a question manually
+        </button>
+      </div>
+      <div hidden={manual}>
+        <ResearchInput
           busy={busy}
-          entry={entry}
-          query={query}
-          stats={stats}
-          research={research}
-          error={error}
+          load={load}
+          apply={(definition) => {
+            setForm(definition);
+            setEntry(null);
+            setError("");
+            setManual(true);
+          }}
         />
       </div>
-      {entry && !entry.response.detail && <section className="receipt-strip">
-        <div><h3>Research receipt</h3><p>Keep the criteria, dataset version and releasable result together.</p></div>
-        <button className="action" onClick={downloadReceipt}>Recompute and download receipt</button>
-      </section>}
-      {entry?.response.patient_count >= 10 && <>
-        <button className="action" onClick={showProgression}>Show cohort progression</button>
-        {progression?.reviewed === entry && <div className="translation">
-          {progression.error && <p role="alert">{progression.error}</p>}
-          {progression.result?.stages?.map(stage=><p key={stage.stage}>
-            {stage.stage} · {stage.patient_count?.toLocaleString() ?? "Withheld"}
-          </p>)}
-        </div>}
-      </>}
-      {entry && receiptError && <p role="alert">{receiptError}</p>}
-      <QueryLog history={history} clear={() => setHistory([])} />
+      {manual && (
+        <>
+          <div className="between">
+            <p>
+              Choose a diagnosis, medication or test. Age refers to the first
+              matching prescription. Leave filters blank for all patients.
+            </p>
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() => {
+                setForm({});
+                setEntry(null);
+                setError("");
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
+          <ClinicalCatalog
+            busy={busy}
+            load={load}
+            apply={(item) => {
+              if (item.system === "Ingredient")
+                change("drug_name", item.ingredient);
+              else if (item.system === "RxNorm") {
+                setForm({
+                  ...form,
+                  drug_code: item.code,
+                  drug_name: undefined,
+                });
+                setEntry(null);
+                setError("");
+              } else
+                change(
+                  item.system === "SNOMED CT" ? "diagnosis_code" : "lab_code",
+                  item.code,
+                );
+            }}
+          />
+          <details className="guide">
+            <summary>Saved session definitions</summary>
+            <button
+              onClick={() => setSaved([...saved.slice(-9), parameters(form)])}
+            >
+              Save current definition
+            </button>
+            {saved.map((definition, index) => (
+              <button
+                key={index}
+                disabled={busy}
+                onClick={() => {
+                  setForm(definition);
+                  setEntry(null);
+                  setError("");
+                }}
+              >
+                Load definition {index + 1}
+              </button>
+            ))}
+          </details>
+          <details className="guide">
+            <summary>Run example studies</summary>
+            <div className="presets">
+              {presets.map(([label, Icon, values]) => (
+                <button
+                  key={label}
+                  disabled={busy}
+                  aria-pressed={entry?.label === label}
+                  onClick={() => run(values, label)}
+                >
+                  <Icon />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </details>
+          <div className="console">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(form);
+              }}
+            >
+              <fieldset disabled={busy}>
+                <div className="between builder-heading">
+                  <h2>
+                    <SlidersHorizontal /> Study criteria
+                  </h2>
+                  <button className="action">
+                    <Play />
+                    {busy ? "Running…" : "Run query"}
+                  </button>
+                </div>
+                <div className="fields">
+                  {select(
+                    "Diagnosis code",
+                    "diagnosis_code",
+                    codes.diagnosis_codes.map((r) => r.code),
+                  )}
+                  {select(
+                    "Drug generic name",
+                    "drug_name",
+                    codes.drug_names.map((r) => r.generic_name),
+                  )}
+                  {select(
+                    "Lab code",
+                    "lab_code",
+                    codes.lab_codes.map((r) => r.code),
+                  )}
+                  {select("Lab unit", "lab_unit", units, !form.lab_code)}
+                  {select(
+                    "Operator",
+                    "lab_operator",
+                    [">", ">=", "<", "<=", "="],
+                    !form.lab_code,
+                  )}
+                  <label>
+                    Lab value
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="e.g. 5.7"
+                      disabled={!form.lab_code}
+                      value={form.lab_value ?? ""}
+                      onChange={(e) => change("lab_value", e.target.value)}
+                    />
+                  </label>
+                  <Threshold
+                    query={query}
+                    change={(v) => change("lab_value", v)}
+                  />
+                  <label>
+                    Minimum age at drug
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="e.g. 18"
+                      value={form.min_age_at_drug ?? ""}
+                      onChange={(e) =>
+                        change("min_age_at_drug", e.target.value)
+                      }
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="toggle"
+                    role="switch"
+                    aria-checked={Boolean(form.require_lab_after_drug)}
+                    onClick={() =>
+                      change(
+                        "require_lab_after_drug",
+                        !form.require_lab_after_drug,
+                      )
+                    }
+                  >
+                    <span>
+                      <motion.i
+                        animate={{ x: form.require_lab_after_drug ? 16 : 0 }}
+                      />
+                    </span>
+                    Lab must be after first drug date
+                  </button>
+                </div>
+
+                <details className="advanced-filters">
+                  <summary>Advanced filters</summary>
+                  <p>
+                    Combine diagnoses, choose a product, or narrow timing and
+                    observation counts.
+                  </p>
+                  <div className="fields">
+                    <label>
+                      Diagnosis codes (advanced)
+                      <input
+                        value={form.diagnosis_codes?.join(",") || ""}
+                        onChange={(e) => {
+                          setForm({
+                            ...form,
+                            diagnosis_code: undefined,
+                            diagnosis_codes: e.target.value.split(","),
+                          });
+                          setEntry(null);
+                        }}
+                      />
+                    </label>
+                    {select(
+                      "Diagnosis matching",
+                      "diagnosis_mode",
+                      ["any", "all"],
+                      !form.diagnosis_codes?.length,
+                    )}
+                    <label>
+                      Drug product code
+                      <input
+                        value={form.drug_code || ""}
+                        onChange={(e) => {
+                          setForm({
+                            ...form,
+                            drug_code: e.target.value || undefined,
+                            drug_name: undefined,
+                          });
+                          setEntry(null);
+                        }}
+                      />
+                    </label>
+                    <label>
+                      Maximum days after first drug
+                      <input
+                        type="number"
+                        min="1"
+                        max="36500"
+                        placeholder="e.g. 90 days"
+                        disabled={!form.require_lab_after_drug}
+                        value={form.max_days_after_drug ?? ""}
+                        onChange={(e) =>
+                          change(
+                            "max_days_after_drug",
+                            e.target.value ? Number(e.target.value) : undefined,
+                          )
+                        }
+                      />
+                    </label>
+                    <label>
+                      Minimum observations
+                      <input
+                        type="number"
+                        min="1"
+                        max="1000"
+                        placeholder="1 by default"
+                        disabled={!form.lab_code}
+                        value={form.min_observations ?? ""}
+                        onChange={(e) =>
+                          change(
+                            "min_observations",
+                            e.target.value ? Number(e.target.value) : undefined,
+                          )
+                        }
+                      />
+                    </label>
+                  </div>
+                </details>
+              </fieldset>
+              <details className="preview">
+                <summary className="mono">Logical query preview</summary>
+                <pre>{JSON.stringify(query, null, 2)}</pre>
+              </details>
+            </form>
+            <Result
+              busy={busy}
+              entry={entry}
+              query={query}
+              stats={stats}
+              research={research}
+              error={error}
+            />
+          </div>
+          {entry && !entry.response.detail && (
+            <section className="receipt-strip">
+              <div>
+                <h3>Research receipt</h3>
+                <p>
+                  Dataset version <code>{entry.runId?.slice(0, 8)}</code> ·
+                  Includes criteria and permitted result.
+                </p>
+              </div>
+              <button
+                className="action"
+                onClick={() => {
+                  setReceiptError("");
+                  downloadReceipt(load, entry).catch((e) =>
+                    setReceiptError(e.message),
+                  );
+                }}
+              >
+                Recompute and download receipt
+              </button>
+            </section>
+          )}
+          {entry?.response.patient_count >= 10 && (
+            <>
+              <button className="action" onClick={showProgression}>
+                Show cohort progression
+              </button>
+              {progression?.reviewed === entry && (
+                <div className="translation">
+                  {progression.error && <p role="alert">{progression.error}</p>}
+                  {progression.result?.stages?.map((stage) => (
+                    <p key={stage.stage}>
+                      {stage.stage} ·{" "}
+                      {stage.patient_count?.toLocaleString() ?? "Withheld"}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          {entry && receiptError && <p role="alert">{receiptError}</p>}
+          <QueryLog history={history} clear={() => setHistory([])} />
+        </>
+      )}
     </>
   );
 }

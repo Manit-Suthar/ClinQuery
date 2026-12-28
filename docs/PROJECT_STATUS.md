@@ -109,3 +109,9 @@ Commit `925f63f` is preserved as the submission-ready baseline. Added:
 - **Conservative AI boundary**: `screen_question()` now enforces cohort-counting intent and approved clinical vocabulary locally before any external call, alongside blocklists for PII, SQL injection, named entities, and prompt injection.
 - **Measured runtime & memory (`outputs/clean.duckdb`)**: 20.19 s total, 16.72 s ML, 0.06 s statistical baselines, 26.31 MiB Python peak allocation (`tracemalloc`), 194.06 MiB process peak RSS (`getrusage`).
 - **Final regression**: 63 pytest cases passed, `demo_bad_inputs.py` passed 5/5, `check_research.py` returned 66, `npm run build` passed in 1.23 s. Feature freeze declared for submission.
+
+## Final product refinement
+
+Preserved b6658e0. The built app now starts on Home, opens local imports through a single-use launcher link, and supports validated four-file browser uploads, date protection, explicit activation and same-input benchmark comparison. Data Quality presents processing statistics and optional analysis. Challenge Benchmark runs on demand. Research Explorer offers reviewed questions or manual filters. Privacy & Safety runs five isolated checks.
+
+Historical RxNorm definitions resolved the eight remaining products. The supplied data now has 161 mapped products and four deliberately separated mixed-unit tests. Both new CLI builds and the independent checker returned 66. Verified a ten-patient upload and failed replacement in Chrome. A clean Python install succeeded. Hosted mode disables administration, external interpretation and on-demand ML. No deployment was performed.

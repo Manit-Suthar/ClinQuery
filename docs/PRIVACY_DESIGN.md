@@ -20,7 +20,7 @@ Studio requires explicit enablement, a local client, a matching token and a loop
 
 Progression withholds a stage when a released result would reveal a difference of one to nine. This safeguard applies to stages in the same response. Separate requests, independently known totals or overlapping histories can still reveal information. The fictional Privacy Lab policies do not affect ordinary query execution.
 
-The interpreter checks complete phrases against an offline grammar. The server sends no question or dataset content to an AI provider. Receipts accept only publication-approved concepts, use the checked run ID, and carry a sanitized aggregate result. Keep server access logging disabled during local demos.
+The interpreter checks complete phrases against an offline grammar. Offline mode sends no question or dataset content to an AI provider. Receipts accept only publication-approved concepts, use the checked run ID, and carry a sanitized aggregate result. Keep server access logging disabled during local demos.
 
 The dashboard sends the producing run ID when exporting a receipt. The API refuses export if activation changed the current dataset. Later-day observation filters require an explicit medication anchor.
 
@@ -28,3 +28,11 @@ The dashboard sends the producing run ID when exporting a receipt. The API refus
 
 - **Distinct-patient & secondary suppression (`src/intelligence.py`)**: Every anomaly subgroup and histogram bin checks both observation count (`>= 10`) and distinct patient count (`>= 10`), plus complementary counts (`>= 10`). Secondary suppression prevents reconstructing a single suppressed histogram bin from `numeric_count` or reconstructing `iforest_only` from `iforest_flagged - consensus`.
 - **Conservative external AI boundary (`src/ai_interpret.py`)**: External AI interpretation requires explicit per-request opt-in (`external_opt_in: true`), blocks PII/SQL/prompt injection/named entities, and enforces approved cohort-counting intent and clinical vocabulary locally before any external call. Raw CSVs, databases, and patient records are never transmitted.
+
+## Local import boundary
+
+Use one trusted workstation. The launcher opens the built UI on loopback with a one-use random fragment valid for 90 seconds. The app removes it from the address bar and exchanges it on the exact local origin for a memory-only bearer token. The launcher retains a mode-0600 recovery copy under ignored outputs. Keep browser history, extensions, processes and the local account private. Restart the launcher to rotate access. No browser storage is required.
+
+Uploads require authorization and synthetic confirmation. The client sends the four files in schema order as a Blob with a size manifest. The server enforces the exact manifest, Content-Length, limits, exclusive file creation in a private directory, header validation and one active processing job. Private temporary uploads are removed on success and failure. Compare runs only by private file digests. Never edit approved folders during processing. Confirmation cannot establish that records are fictional. Use only approved synthetic sources.
+
+Hosted mode disables all Studio routes, external interpretation and analysis creation. Read access requires a consistent artifact pair. Rate limits reduce abuse but cannot stop repeated-query inference. See the [deployment guide](DEPLOYMENT_GUIDE.md).

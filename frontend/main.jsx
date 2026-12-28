@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { MotionConfig, useReducedMotion } from "framer-motion";
 import App from "./src/App";
 // Bundle the Google Fonts for offline presentations.
-import "@fontsource/instrument-serif/latin-400.css";
 import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/inter";
 import "./src/index.css";
