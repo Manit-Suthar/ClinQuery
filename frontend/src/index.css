@@ -1668,3 +1668,8 @@ summary {
     font-size: 28px;
   }
 }
+
+.studio > label { display: block; max-width: 32rem; margin: 18px 0; }
+.studio .studio-checkbox { display: flex; align-items: center; gap: 8px; }
+.studio input[type="checkbox"] { appearance: auto; width: auto; }
+.studio .translation { margin-top: 24px; }

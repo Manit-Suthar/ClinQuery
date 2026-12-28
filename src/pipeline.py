@@ -181,7 +181,7 @@ def flush(db, table, batch):
         batch.clear()
 
 
-def ingest(db, folder, table, identities, key, shift_key, norms):
+def ingest(db, folder, table, identities, key, shift_key, norms, progress):
     fields = FIELDS[table]
     types = ["DATE" if c in DATES else "BOOLEAN" if c == "above_threshold"
              else "INTEGER" if c == "age_at_start" else "VARCHAR[]" if c == "ingredients" else "VARCHAR" for c in fields]
@@ -190,6 +190,8 @@ def ingest(db, folder, table, identities, key, shift_key, norms):
     filename = table + ".csv"
     batch, rejected = [], []
     stats = dict(input_rows=0, accepted_rows=0, rejected_rows=0)
+    if progress:
+        progress(table, 0)
     with (folder / filename).open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
         header = next(reader, [])
@@ -215,6 +217,8 @@ def ingest(db, folder, table, identities, key, shift_key, norms):
                 except Rejected as exc:
                     rejected.append((filename, number, str(exc)))
                     stats["rejected_rows"] += 1
+                if progress and stats["input_rows"] % 8192 == 0:
+                    progress(table, stats["input_rows"])
                 if len(batch) >= 8192:
                     flush(db, table, batch)
                 if len(rejected) >= 8192:
@@ -223,10 +227,12 @@ def ingest(db, folder, table, identities, key, shift_key, norms):
             seen.close()
     flush(db, table, batch)
     flush(db, "rejection_rows", rejected)
+    if progress:
+        progress(table, stats["input_rows"])
     return stats
 
 
-def run(folder, output, report, shift=False):
+def run(folder, output, report, shift=False, *, progress=None):
     targets = [output.resolve(), report.resolve()]
     inputs = {(folder / (t + ".csv")).resolve() for t in FIELDS}
     if targets[0] == targets[1] or inputs.intersection(targets):
@@ -244,7 +250,9 @@ def run(folder, output, report, shift=False):
             db.execute("CREATE TABLE rejection_rows(source_file VARCHAR,row_number BIGINT,reason VARCHAR)")
             ids = {}
             norms = dict.fromkeys(NORMALIZATIONS, 0)
-            stats = {t: ingest(db, folder, t, ids, key, shift_key, norms) for t in FIELDS}
+            stats = {t: ingest(db, folder, t, ids, key, shift_key, norms, progress) for t in FIELDS}
+            if progress:
+                progress("finalizing", sum(t["input_rows"] for t in stats.values()))
             db.execute("""CREATE TABLE rejections AS SELECT source_file, reason, count(*) row_count
                        FROM rejection_rows GROUP BY ALL ORDER BY source_file, reason""")
             summary = [dict(zip(("source_file", "reason", "row_count"), r))

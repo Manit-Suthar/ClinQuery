@@ -21,3 +21,5 @@ The final audit read the official brief and measured the benchmark directly. The
 Verified RxNorm ingredient links and product properties rather than parsing source descriptions into clinical mappings. The offline registry includes explicit unmapped codes. For laboratory normalization, applied only the verified decimal globulin conversion and kept enzyme and renal quantities separate.
 
 Used parameterized filters for the advanced engine and a Decimal comparator for arbitrary lab thresholds. Catalog labels are drawn from reviewed terminology. Kept rare availability outside the catalog regardless of terminology coverage.
+
+Added Studio as an opt-in local interface to the existing pipeline. Selected opaque dataset IDs, a local authorization token and separate candidate directories to avoid exposing paths or interrupting active research. Activation lasts for the server session.

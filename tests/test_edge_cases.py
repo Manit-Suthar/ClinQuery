@@ -308,3 +308,36 @@ def test_advanced_query_combines_diagnosis_window_and_observation_count(edge_cli
     assert edge_client.post("/query", json={**query, "require_lab_after_drug": False}).status_code == 422
     result = edge_client.get("/catalog", params={"search": "metformin"}).json()
     assert [(r["code"], r["patient_count"]) for r in result["concepts"]] == [("860975", 10)]
+
+
+def test_pipeline_studio_protects_and_activates_a_real_candidate(tmp_path, monkeypatch):
+    import time
+
+    from src import studio
+
+    data = tmp_path / "inputs"
+    data.mkdir()
+    write_cohort(data, size=10)
+    monkeypatch.setenv("CLINQUERY_STUDIO_ROOT", str(data))
+    token = secrets.token_hex(16)
+    monkeypatch.setenv("CLINQUERY_STUDIO_TOKEN", token)
+    monkeypatch.setattr(studio, "_jobs", {})
+    monkeypatch.setattr(studio, "_active", None)
+    headers = {"X-ClinQuery-Studio-Token": token}
+    with TestClient(app, client=("127.0.0.1", 12345)) as client:
+        assert client.get("/pipeline/datasets").status_code == 403
+        assert client.get("/pipeline/datasets", headers=headers | {"Origin": "https://example.invalid"}).status_code == 403
+        assert client.post("/pipeline/runs", headers=headers, json={"dataset": "../"}).status_code == 404
+        assert client.get("/pipeline/datasets", headers=headers).json() == {"datasets": ["root"]}
+        response = client.post("/pipeline/runs", headers=headers, json={"dataset": "root", "shift_dates": True})
+        assert response.status_code == 202
+        identifier = response.json()["id"]
+        for _ in range(100):
+            job = client.get(f"/pipeline/runs/{identifier}", headers=headers).json()
+            if job["state"] != "running":
+                break
+            time.sleep(.02)
+        assert job["state"] == "ready"
+        assert client.post(f"/pipeline/runs/{identifier}/activate", headers=headers).status_code == 200
+        assert client.get("/stats").json()["dates_shifted"] is True
+        assert client.get("/research-question").json()["patient_count"] == 10

@@ -6,6 +6,7 @@ import {
   Filter,
   SlidersHorizontal,
   ShieldAlert,
+  Workflow,
   RotateCcw,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -16,12 +17,14 @@ import Overview from "./views/Overview";
 import Research from "./views/Research";
 import Console from "./views/Console";
 import Privacy from "./views/Privacy";
+import Studio from "./views/Studio";
 
 const sections = [
   ["Overview", Overview, GitMerge],
   ["Research Cohort", Research, Filter],
   ["Query Console", Console, SlidersHorizontal],
   ["Privacy Lab", Privacy, ShieldAlert],
+  ["Pipeline Studio", Studio, Workflow],
 ];
 
 export default function App() {
@@ -136,6 +139,7 @@ export default function App() {
                   {...data}
                   history={history}
                   setHistory={setHistory}
+                  activate={() => { setPage(0); connect(); }}
                   load={load}
                   openResearch={() => setPage(1)}
                 />
@@ -153,6 +157,7 @@ export default function App() {
                 <code>.venv/bin/python -m uvicorn src.api:app</code>
               </>
             )}
+            <Studio activate={() => { setPage(0); connect(); }} />
             <button className="action" onClick={connect}>
               <RotateCcw />
               Reconnect

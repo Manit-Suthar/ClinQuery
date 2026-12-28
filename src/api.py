@@ -16,11 +16,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .metadata import CODE_PATTERNS, PUBLIC_UNITS
 from .normalization import REGISTRY
+from .studio import active_pair, router as studio_router
 from .pipeline import COHORT, FIELDS, NORMALIZATIONS, REASONS
 
 app = FastAPI()
+app.include_router(studio_router)
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?",
-                   allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+                   allow_methods=["GET", "POST"], allow_headers=["Content-Type", "X-ClinQuery-Studio-Token"])
 MINIMUM = 10
 SUPPRESSED = {"status": "suppressed", "patient_count": None,
               "reason": "Count is below the minimum cohort threshold (10) to protect patient privacy."}
@@ -36,8 +38,15 @@ async def unavailable(request, exc):
     return JSONResponse({"detail": "Clean database unavailable."}, status_code=503)
 
 
-def connect():
-    return duckdb.connect(os.getenv("CLINQUERY_DB", "./outputs/clean.duckdb"), read_only=True)
+def artifact_pair():
+    return active_pair() or (
+        Path(os.getenv("CLINQUERY_DB", "./outputs/clean.duckdb")),
+        Path(os.getenv("CLINQUERY_REPORT", "./outputs/pipeline_report.json")),
+    )
+
+
+def connect(db_path=None):
+    return duckdb.connect(str(db_path or artifact_pair()[0]), read_only=True)
 
 
 @app.get("/health")
@@ -48,8 +57,9 @@ def health():
 @app.get("/stats")
 def stats():
     try:
-        report = json.loads(Path(os.getenv("CLINQUERY_REPORT", "./outputs/pipeline_report.json")).read_text())
-        with connect() as db:
+        db_path, report_path = artifact_pair()
+        report = json.loads(report_path.read_text())
+        with connect(db_path) as db:
             metadata = db.execute("SELECT run_id, dates_shifted FROM build_metadata").fetchone()
         if metadata != (report["run_id"], report["dates_shifted"]):
             raise ValueError
