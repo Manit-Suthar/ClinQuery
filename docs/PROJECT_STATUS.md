@@ -92,3 +92,13 @@ The dashboard now links directly to Studio from Overview. Studio shows whether t
 ### Acceptance and UI sprint
 
 The QA sprint added guided studies and Studio lineage, persistent tab state, reviewed text examples and category-aware catalog search. Query receipts now reject a mismatched producing run. Explicit medication anchors are required for later-day timing. Chrome verified both benchmark modes at 66 and restored the normal dataset, including alternate and malformed fixture checks. The main browser retest passed 64 groups and pytest passed 49 cases. See the QA report, demo guide and manual guide.
+
+## Clinical intelligence and optional AI sprint
+
+Commit `925f63f` is preserved as the submission-ready baseline. Added:
+
+- `src/intelligence.py` — pure-NumPy Isolation Forest (deterministic seed 42, 64 trees, 256 subsample) paired with Tukey IQR (1.5×) and Modified Z-score (MAD > 3.5) baselines across compatible `(code, unit)` lab groups. Advisory-only (`records_modified: 0`) with cell/histogram suppression (`< 10`) and run-ID cache invalidation.
+- `scripts/run_intelligence.py` — local CLI generator producing aggregate-only `outputs/intelligence_report.json`. On the supplied benchmark: 96 eligible groups, 1,363,880 observations, 23 skipped (insufficient), 2 skipped (constant), 19.83 s wall-clock, 11.92 MiB peak Python memory.
+- `src/ai_interpret.py` — optional Gemini REST provider abstraction (`httpx`, no heavy SDK) with local privacy screening, explicit opt-in, strict clinical allowlist and Pydantic validation, deterministic research recommendations, and guaranteed offline fallback. Live external AI verification remains blocked because no `GEMINI_API_KEY` or `GOOGLE_API_KEY` is configured in this environment; all AI paths are verified via controlled mocked providers.
+- Frontend integration in the existing Swiss editorial design: `ClinicalIntelligence.jsx` (aggregate histogram with IQR fences, hatched suppressed cells, method comparison table, fictional Isolation Forest explainer) in Overview and enhanced `ResearchInput.jsx` (offline vs opt-in external AI toggle, provider status badge, deterministic recommendations) in Query Console.
+- See [Clinical intelligence documentation](CLINICAL_INTELLIGENCE.md). All 62 pytest tests, synthetic bad-input checks, and Vite production build passed. Benchmark remains 66 unique patients.

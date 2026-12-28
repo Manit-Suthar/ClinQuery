@@ -88,6 +88,10 @@ The supplied benchmark produced **66 unique patients**. Different inputs can pro
 | `POST /research/receipt` | Re-executed result with approved filters, run and version metadata |
 | `GET /demo/bad-inputs` | Five checks on temporary fictional data |
 | `GET /demo/differencing-attack` | Fictional cohort subtraction and possible defenses |
+| `GET /intelligence/summary` | Cached aggregate anomaly report for the active dataset run (or `not_run`) |
+| `POST /intelligence/analyze` | Run pure-NumPy Isolation Forest + IQR + MAD analysis (advisory only, zero records modified) |
+| `GET /interpret/status` | External AI provider configuration status (never exposes API keys) |
+| `GET /recommendations` | Deterministic, approved research question templates |
 
 ## Independently verify the benchmark
 
