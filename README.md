@@ -1,7 +1,7 @@
 # ClinQuery
 
-ClinQuery turns four clinical exports into a local research database and explains how each rule changes a patient count.  
-Judges can reproduce the result, compare thresholds and explore privacy risks with fictional data.
+ClinQuery turns four synthetic clinical exports into a local research database and explains how each rule changes a patient count.
+**Synthetic data only. Never use actual patient records.** Judges can reproduce the result, compare thresholds and explore privacy risks with fictional data.
 
 **Flow** — Four CSVs → DuckDB pipeline and rejection ledger → privacy layer → FastAPI → React dashboard
 
@@ -20,7 +20,23 @@ python3 -m venv .venv
 
 The commands use the virtual environment directly. You can run the [synthetic checks](#synthetic-checks) now, even without the clinical dataset.
 
-### 2. Build the local database
+### 2. Build and open the local application
+
+Place the separately supplied synthetic folder `coherent-clinical-data-csv` in the repository root for one-click sample selection. You can also begin without a sample.
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+.venv/bin/python -m scripts.start_studio
+```
+
+Use the tab opened at **http://127.0.0.1:8080**. The launcher serves both UI and API. No second terminal, prior database or pasted credentials are required. On subsequent starts run only the last command. For another trusted root, append `--input-dir "./data"`. This enables its complete four-file folders one level down too. Set `--port 8081` if necessary. Stop with Ctrl+C. A refresh loses the in-memory administrative session. Relaunch or unlock locally with the private recovery token in ignored `outputs/.studio-token`. Never share it.
+
+**Home → Import Data** → select the sample or four files → confirm synthetic data → **Validate files** → optionally **Protect patient dates** → **Process dataset** → review → **Use processed dataset**. Check **Data Quality**, open **Challenge Benchmark** and select **Run benchmark**. Expect **66** on the supplied data. In **Research Explorer** try “How many patients have type 2 diabetes?” → **Interpret locally** → **Review in builder** → **Run query**. Open **Privacy & Safety** → **Run Safety Tests**.
+
+[Demo](docs/DEMO_GUIDE.md) · [Manual tests](docs/MANUAL_TEST_GUIDE.md) · [QA](docs/QA_REPORT.md) · [Deployment](docs/DEPLOYMENT_GUIDE.md) · [Clinical intelligence](docs/CLINICAL_INTELLIGENCE.md)
+
+### 3. Optional durable command-line build
 
 **The clinical dataset is supplied separately.** Use the four-file Dumroo Problem 3 export from MITRE’s Coherent Data Set. The brief identifies its license as CC BY 4.0. Any folder with the same four-file layout also works. Match the filenames and header capitalization. Additional columns are allowed.
 
@@ -43,35 +59,9 @@ Replace `./data` with your input folder. Keep the quotes for paths containing sp
 - For stable pseudonyms across runs, supply `CLINQUERY_HMAC_KEY` through your private environment. Otherwise the CLI generates a random key for that run. The pipeline never saves or logs it.
 - The CLI writes its result to `research_count` in the JSON report. The report contains exact local counts, including small results. Keep the inputs, database and report private. Rerunning with the same destinations replaces both files. Stop the API before rebuilding or switching artifacts. The dashboard checks the database and report run IDs. Rebuild artifacts produced before run IDs were introduced.
 
-### 3. Start FastAPI in terminal one
+The short form `.venv/bin/python src/pipeline.py --input-dir "./data"` writes the same default pair. Studio activation is temporary and restores that configured pair on restart. Use `CLINQUERY_DB` and `CLINQUERY_REPORT` for other destinations.
 
-```sh
-.venv/bin/python -m uvicorn src.api:app --host 127.0.0.1 --no-access-log --no-proxy-headers
-```
-
-Leave the process running. Open [API health](http://127.0.0.1:8000/health) to check connectivity or [API docs](http://127.0.0.1:8000/docs) to try the endpoints. For custom output paths, set `CLINQUERY_DB` and `CLINQUERY_REPORT` to files from the same run before starting the server.
-
-### 4. Start React in terminal two
-
-From the repository root in a second terminal, run
-
-```sh
-cd frontend && npm install && npm run dev
-```
-
-Open [http://localhost:5173](http://localhost:5173). Vite prints the selected port if that port is busy. The UI connects to `http://127.0.0.1:8000` unless you set `VITE_API_URL`. Keep both services on loopback for this local demo. Press Ctrl+C in each terminal to stop them.
-
-## Judge walkthrough
-
-| Dashboard tab | What to try |
-| --- | --- |
-| 01 Overview | Select a source to see raw share, accepted rows and rejections. Check the normalization ledger. |
-| 02 Research Cohort | Step through the funnel and compare the fictional same-day and exact-threshold examples. |
-| 03 Query Console | Run Official Cohort, Boundary and Timing. Compare results in the session log, inspect the request and try Privacy Block. |
-| 04 Privacy Lab | Run Verification Suite, then compare minimum-count release with bucketing and overlap checks on the fictional dataset. |
-| 05 Pipeline Studio | Validate an approved folder, build a candidate, review the report and activate it. |
-
-The supplied benchmark produced **66 unique patients**. Different inputs can produce different results. The query API suppresses cohorts below ten, including zero. A suppressed result gives no exact count. Processing statistics count rows and can include small values.
+Python’s CSV reader provides explicit field and record validation. SQLite indexes exact duplicate keys in memory. DuckDB stores related tables for reusable SQL cohorts. Pandas would also support transformations. This design prioritizes persistent analytical queries and makes no performance claim against Pandas. FastAPI exposes aggregate results. React handles review and NumPy powers advisory statistical checks. The sample derives from [MITRE’s Coherent Data Set](https://registry.opendata.aws/synthea-coherent-data/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The pipeline cleans, links and pseudonymizes it locally.
 
 ## API reference
 
@@ -111,25 +101,3 @@ Run either command from the repository root after installing the Python dependen
 ```
 
 For a production build check, run `cd frontend && npm run build` from the root after the frontend dependencies are installed.
-
-## Pipeline Studio
-
-Stop any existing FastAPI process, then enable Studio with one command from the project root. The input directory can contain the four CSVs directly or contain approved immediate subfolders.
-
-```sh
-.venv/bin/python -m scripts.start_studio --input-dir "./coherent-clinical-data-csv"
-```
-
-The launcher writes a fresh token to the private, Git-ignored file `outputs/.studio-token`. Open it locally in your editor and copy the token.
-
-Open **Pipeline Studio**, enter the same token, find approved folders, validate headers and choose whether to shift dates. Build and activate a candidate after reviewing its counts. Studio refuses symlink escapes and arbitrary client paths, checks a local client and origin, runs one job at a time and uses isolated temporary directories. Use a single loopback server with a trusted, stable source folder. Activation lasts until the server exits. For durable outputs, run the CLI. Rebuild old schema artifacts before use.
-
-## Research workflow
-
-- Use the clinical catalog to find common concepts by code or reviewed label and add them to the console. Metformin and other reviewed ingredients can also be entered as a generic name when available.
-- Choose diagnosis ANY or ALL, medication product or generic name, minimum age at first match, lab code and unit, comparator, window after medication and minimum observations. Day windows start on the next calendar day, with the stated upper day inclusive. Counts are distinct patients.
-- Try `How many patients have type 2 diabetes?` or `Count patients with type 2 diabetes who had HbA1c above 6% within 90 days after starting metformin`. Interpret the question locally, review or edit the definition, then explicitly run it. Unsupported terms and clauses require clarification. The console keeps saved definitions in browser session memory.
-- Use the receipt button to recompute a query on its producing run and download JSON for reviewed concepts. If activation changed the selected run, execute the query again before exporting. Suppressed counts are omitted from the result. Runtime cohort and progression safeguards leave a cross-query differencing risk.
-- For a short demo, validate and build the benchmark with date shifting, activate it, show the official result, run a different manual or interpreted query, export a receipt, demonstrate suppression and finish with Privacy Lab.
-
-[Demo guide](docs/DEMO_GUIDE.md) · [Manual test guide](docs/MANUAL_TEST_GUIDE.md) · [QA results](docs/QA_REPORT.md) · [UI refinement](docs/UI_REFINEMENT.md)

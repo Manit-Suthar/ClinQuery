@@ -2,36 +2,31 @@
 
 **How many patients aged 18 or over when they started metformin, with type 2 diabetes, had at least one HbA1c above 5.7% after their first metformin date?**
 
-**3,539** patients → **382** with diabetes (SNOMED CT `44054006`, any date) → **215** started metformin → **215** aged ≥18 at earliest `START` → **66** with HbA1c (LOINC `4548-4`) strictly above 5.7% on a later calendar day. Each patient counts once.
+3,539 patients → 382 with type 2 diabetes (SNOMED 44054006, any date) → 215 prescribed metformin → 215 adults at earliest start → **66** with HbA1c (LOINC 4548-4) strictly above 5.7% on a later calendar day. Each person counts once. The independent Python checker and date-protected run also returned **66**.
 
-Independent Python confirmed **66**. The inclusive boundary gave **68**, any date gave **70**, and the later-day >6.5% cohort was suppressed.
+## Design and data quality
 
-**Source.** Dumroo Hackathon 2026 Problem 3 supplies four synthetic CSVs from [MITRE’s Coherent Data Set](https://registry.opendata.aws/synthea-coherent-data/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Python validates four CSVs record by record. SQLite tracks exact duplicates in memory. DuckDB persists linked tables for repeated SQL queries. FastAPI serves aggregates to a React interface. A private ledger accounts for removed rows by file, record number and reason.
 
-## From source records to the dashboard
-
-Four CSVs → DuckDB pipeline + rejection ledger → privacy layer → FastAPI aggregate queries → React clinical UI
-
-| Cleaning rule | Verified effect on the supplied data |
+| Supplied synthetic export | Outcome |
 | --- | --- |
-| Exact duplicates | Removed 1,249 observations, including one HbA1c (31,234 → 31,233). No other rejections. |
-| Calendar dates | Normalized timestamps in 1,850,370 rows to YYYY-MM-DD without timezone conversion. |
-| Drug names | Mapped 153 of 161 RxNorm products (370,841 of 371,210 rows). There were 51,302 combination rows. |
-| Observation text | Cleared 108,308 free-text values. Converted 10 globulin results to g/L. |
-| Blank optional dates | Kept 35,826 nulls (2,000 death dates, 22,007 condition stops and 11,819 medication stops). |
+| 1,891,032 rows | 1,889,783 retained and 1,249 duplicate observations rejected |
+| Dates | 1,850,370 rows normalized without timezone conversion, 35,826 optional blanks retained |
+| Medication | 161 products mapped across 371,210 prescriptions using current and historical RxNorm |
+| Labs | 108,308 text values cleared while retaining rows, 10 globulin results converted to g/L |
 
-## Privacy and disclosure risk
+Four lab codes retain separate units because enzyme equivalence is unverified and absolute clearance differs from indexed clearance. New medication codes may need review.
 
-HMAC-SHA256 replaces IDs with an environment or ephemeral key. The pipeline strips direct PII, encounters and payers. The private ledger records file, row and reason. FastAPI suppresses counts below ten and small funnel differences. Four test codes still require explicit unit selection.
+## Privacy and verification
 
-**Pseudonymization and suppression fall short of anonymization.** Day-level dates fail HIPAA Safe Harbor. Under GDPR, linkable pseudonymous records remain personal data. [HHS guidance](https://www.hhs.gov/hipaa/for-professionals/special-topics/de-identification/index.html) · [GDPR, recital 26](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng)
+The pipeline removes direct identifiers and replaces patient IDs with keyed HMAC-SHA256 pseudonyms. Optional shifts preserve within-person intervals and original age eligibility. Linkage remains possible. Five isolated tests verified rejection of wrong units, impossible dates, unknown patients and nonnumeric HbA1c, plus suppression of a rare query.
 
-The **fictional 12-dot simulator** shows how 12 − 11 reveals one person despite both counts passing. It compares bucketing and overlap limits. Differential privacy remains future work.
+Counts below ten are hidden. Two permitted counts of 12 and 11 can still expose one person. A public service would need authenticated query histories, overlap controls and a privacy budget. We deferred these to keep the prototype local and reproducible.
 
-## Design choices and AI assistance
+## Original work and AI use
 
-**Original features.** `--shift-dates` moves each patient’s dates together, including the precomputed eighteenth birthday (`adult_date`). Both runs returned **66**. Pipeline Studio builds and validates a candidate before activation. The console offers an offline question interpreter and a versioned research receipt.
+A syntactically valid measurement can still be unusual. This motivated a NumPy Isolation Forest compared with IQR and median deviations across 96 compatible groups. Aggregate flags support review, with no automatic edits or clinical validation claim.
 
-**Scope.** The sprint prioritized correctness, offline reproducibility, speed, and explainability, adding advisory-only unsupervised anomaly detection (Isolation Forest + IQR/MAD) and an opt-in external AI interpreter boundary while deferring full differential privacy and multi-user authentication.
+AI assisted implementation and tests. We corrected invalid anti-join syntax, rejected unverified unit merging and removed number animations after a screenshot captured an intermediate count. Offline questions require review. Optional Gemini was tested with mocks only. [AI log](docs/AI_LOG.md)
 
-**AI assistance.** AI helped implement and test ClinQuery. We corrected `LEFT ANTI JOIN` to `NOT EXISTS`, required explicit mixed units and clarified that clearing text preserves rows. The leap-day anniversary rule affected zero benchmark patients. DuckDB queries, Python parses and SQLite deduplicates. Animated SVGs replaced Recharts. [AI log](docs/AI_LOG.md)
+Synthetic data adapted from [MITRE’s Coherent Data Set](https://registry.opendata.aws/synthea-coherent-data/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

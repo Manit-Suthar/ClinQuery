@@ -31,3 +31,6 @@ frontend/node_modules/
 frontend/dist/
 frontend/.env
 frontend/.env.*
+
+# Only the placeholder deployment template belongs in version control.
+!frontend/.env.example

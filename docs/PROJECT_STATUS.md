@@ -115,3 +115,7 @@ Commit `925f63f` is preserved as the submission-ready baseline. Added:
 Preserved b6658e0. The built app now starts on Home, opens local imports through a single-use launcher link, and supports validated four-file browser uploads, date protection, explicit activation and same-input benchmark comparison. Data Quality presents processing statistics and optional analysis. Challenge Benchmark runs on demand. Research Explorer offers reviewed questions or manual filters. Privacy & Safety runs five isolated checks.
 
 Historical RxNorm definitions resolved the eight remaining products. The supplied data now has 161 mapped products and four deliberately separated mixed-unit tests. Both new CLI builds and the independent checker returned 66. Verified a ten-patient upload and failed replacement in Chrome. A clean Python install succeeded. Hosted mode disables administration, external interpretation and on-demand ML. No deployment was performed.
+
+## Submission handoff
+
+Implementation a036729 passed 70 tests and the complete scripted Chrome journey. The owner guides cover one-command local startup after build, alternate data, recovery, demonstration and later Vercel/Render configuration. Both print sizes fit one page. See [QA](QA_REPORT.md) and [deployment](DEPLOYMENT_GUIDE.md). Remaining owner actions include review, recording and submission. Live Gemini and hosted deployment remain unverified.
