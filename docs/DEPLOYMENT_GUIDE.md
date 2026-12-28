@@ -11,20 +11,30 @@ Local workstation
 Hosted demonstration
   Browser -> Vercel static frontend
           -> HTTPS -> Render FastAPI (one worker, aggregate queries)
-                        -> private mounted version directory, read only to app
+                        -> regenerated private temporary fixture
 ```
 
-## Owner setup after approval
+## Render dashboard
 
-1. Build and validate a version privately with the CLI in the [README](../README.md). Run the independent checker and optionally generate the [analysis report](CLINICAL_INTELLIGENCE.md). Never upload the challenge CSVs to the public app. Prefer a separately approved synthetic fixture. If permission is unclear, leave the service empty.
-2. On Render create a Python web service from the verified main revision. Use the repository root and set `PYTHON_VERSION=3.13.2` for the tested version. Use `python -m pip install -r requirements.txt`. Set the health check to `/health` and use the start command below. Render requires a listener on all interfaces. See [web services](https://render.com/docs/web-services) and [Python selection](https://render.com/docs/python-version).
-3. Set `CLINQUERY_ENV=hosted`. Attach a private persistent disk if using provisioned data. Choose a mount such as `/var/data`. Use an approved private administrative channel to provision the files under a new version directory. Set the two paths below. Stop the service for changes, verify both files, then restart. Never place these files under the web root.
-4. On Vercel import the same revision. Set root **frontend**, framework **Vite**, Node **24**, install **npm ci**, build **npm run build**, output **dist**. Set `VITE_API_URL` to the Render HTTPS origin without a trailing slash and rebuild. Navigation uses in-page state at the root, so no rewrite configuration is needed. [Vercel Vite guide](https://vercel.com/docs/frameworks/frontend/vite).
-5. Set the exact Vercel HTTPS origin on Render using `CLINQUERY_ORIGINS`. Restart and run the checklist below. Avoid wildcard preview origins.
+1. Choose **New → Web Service → Git Provider** and select ClinQuery and the deployment-ready branch. Leave **Root Directory** blank and select **Python**.
+2. Choose **Free**. Leave persistent disk and pre-deploy command unset.
+3. Set **Build Command** to `python -m pip install -r requirements.txt`. Set **Start Command** to `python -m scripts.start_hosted_demo`.
+4. Under **Environment**, set `PYTHON_VERSION=3.13.2` and `CLINQUERY_ENV=hosted`. Leave `PORT` managed by Render. The launcher forces hosted mode and binds to `0.0.0.0:$PORT`.
+5. Under **Advanced**, set **Health Check Path** to `/health`. Deploy, wait for live status and copy the HTTPS service origin. Verify `/health` and `/stats` both return 200. [Render web services](https://render.com/docs/web-services) · [Python selection](https://render.com/docs/python-version)
 
-```sh
-python -m uvicorn src.api:app --host 0.0.0.0 --port "$PORT" --workers 1 --no-access-log --no-proxy-headers
-```
+## Vercel dashboard
+
+1. Choose **Add New → Project** and import the same repository revision. Use root **frontend**, preset **Vite**, Node **24.x**, install **npm ci**, build **npm run build**, output **dist**.
+2. Add the Production variable `VITE_API_URL` with the Render HTTPS origin, with no trailing slash. Deploy and copy the stable production Vercel origin. The app switches tabs in memory at `/`, so SPA rewrite rules are unnecessary. [Vercel Vite guide](https://vercel.com/docs/frameworks/frontend/vite)
+3. In Render **Environment**, set `CLINQUERY_ORIGINS` to the exact Vercel production HTTPS origin, with no trailing slash. Save and deploy so the value takes effect. Add other explicitly trusted origins as comma-separated entries if needed. Routine public research uses no token.
+
+## Generated fixture and free-tier sizing
+
+The launcher generates the existing ten-patient fictional test fixture in a private temporary directory and runs the regular pipeline before binding the port. DuckDB and its matching report are rebuilt together on every process start. Free-tier filesystem loss and cold starts are expected. No disk, dataset upload or build artifact is required. Do not upload the Dumroo sample or provision secrets. Do not set `CLINQUERY_DB`, `CLINQUERY_REPORT`, Studio variables or Gemini variables for this launcher. [Render Free limits](https://render.com/docs/free)
+
+The hosted benchmark computes **10** from the fixture. The original sample still computes **66** locally via the regular pipeline and independent checker. The small fixture used about **97 MiB** backend RSS after local smoke checks. That snapshot excludes transient child-process peaks and does not guarantee Render capacity. Check the instance memory shown in Render and monitor memory during cold starts and Safety Tests. The approximately 619 MiB local peak for full-sample processing makes that workload unsuitable for a 512 MB instance. [Render pricing](https://render.com/pricing)
+
+Hosted startup disables Studio, uploads, external AI and on-demand ML. Test `/studio-status` for `{"enabled":false}` and `POST /pipeline/upload` for 404. In the Vercel UI run the benchmark, run a diagnosis query and export a receipt. The public API can still be queried directly. CORS limits browser origins and does not authenticate API clients.
 
 ## Configuration
 
@@ -41,9 +51,9 @@ python -m uvicorn src.api:app --host 0.0.0.0 --port "$PORT" --workers 1 --no-acc
 | CLINQUERY_FILE_MIB, CLINQUERY_TOTAL_MIB | Local positive integer caps, 384 per file and 512 overall by default. |
 | GEMINI_API_KEY, GOOGLE_API_KEY, CLINQUERY_GEMINI_MODEL | Optional for local interpretation only. Keep credentials server-side. Confirm current provider access and model support before enabling. |
 
-## Storage and recovery
+## Storage for separate, operator-managed services
 
-Render storage outside a [persistent disk](https://render.com/docs/disks) can disappear on restart or redeploy. Use one process and one immutable version directory per release. The configured paths select the active hosted pair on every start. Back up both together under restricted access. Verify run ID and date mode before cutover. Roll back by restoring both paths to the previous verified pair and restarting. Discard unmatched ML reports. Remove obsolete versions only after recovery testing.
+The public demo needs no persistent storage. For a separate, explicitly approved service, Render storage outside a [persistent disk](https://render.com/docs/disks) can disappear on restart or redeploy. Use one process and one immutable version directory per release. The configured paths select the active hosted pair on every start. Back up both together under restricted access. Verify run ID and date mode before cutover. Roll back by restoring both paths to the previous verified pair and restarting. Discard unmatched ML reports. Remove obsolete versions only after recovery testing.
 
 The local launcher processes one job at a time with eight builds per session. Uploaded source files use private system temporary storage and are removed after processing. Temporary candidates and activation expire at shutdown. After a crash inspect and remove orphaned private temporary directories once no worker is active. Run the CLI to retain durable artifacts. Maintain scratch space for source data, staging, old and new databases and backups.
 

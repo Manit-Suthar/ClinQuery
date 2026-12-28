@@ -57,3 +57,7 @@ Codex rewrote the manual and demo guides against rendered controls and checked p
 ## Final UI and research hotfix
 
 Codex reproduced the technical diagnosis response and the rejected “type prediabetes” wording in Chrome. It added a direct plain-language review and preserved manual editing as an option. The confirmation explicitly distinguishes a diagnosis from a lab-based definition and a prescription from current drug use. The review initially continued to ask for confirmation after the result appeared. Changed it to show the applied interpretation on completion. Twelve regression cases and a full browser run checked that partial or ambiguous questions never trigger a count. No external clinical data or Gemini calls were used.
+
+## Public demo preparation
+
+Codex reused the existing fictional fixture and pipeline to avoid shipping a database or depending on free-tier persistence. Verified the hosted launcher over HTTP and retained the local launch workflow.
