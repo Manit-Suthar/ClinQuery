@@ -1,0 +1,189 @@
+import json
+import secrets
+import sys
+from datetime import date
+from pathlib import Path
+
+import duckdb
+import pytest
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.api import SUPPRESSED, app
+from src.pipeline import run
+from test_pipeline import write_csv
+
+
+def write_cohort(folder, size=1, *, birth="1980-01-01", diagnosis="44054006",
+                 start="2022-05-10", lab_date="2022-05-11", rare_codes=False,
+                 orphan=None):
+    patients = [f"fictional-edge-{index}" for index in range(size)]
+    conditions = [(patient, start, "", diagnosis) for patient in patients]
+    medications = [(patient, start, "", "860975", "Metformin") for patient in patients]
+    observations = [(patient, lab_date, "4548-4", "5.8", "%") for patient in patients]
+    if rare_codes:
+        for day in ("2022-05-12", "2022-05-13"):
+            conditions.extend((patient, day, "", "fictional-rare-diagnosis") for patient in patients[:9])
+            medications.extend((patient, day, "", "fictional-rare-drug", "Fictional drug")
+                               for patient in patients[:9])
+            observations.extend((patient, day, "fictional-rare-lab", "2", "mg/L")
+                                for patient in patients[:9])
+    if orphan:
+        conditions.append((orphan, start, "", diagnosis))
+        medications.append((orphan, start, "", "860975", "Fictional private description"))
+        observations.append((orphan, lab_date, "4548-4", "5.8", "%"))
+    write_csv(folder, "patients", "Id BIRTHDATE DEATHDATE",
+              [(patient, birth, "") for patient in patients])
+    write_csv(folder, "conditions", "PATIENT START STOP CODE", conditions)
+    write_csv(folder, "medications", "PATIENT START STOP CODE DESCRIPTION", medications)
+    write_csv(folder, "observations", "PATIENT DATE CODE VALUE UNITS", observations)
+    return patients
+
+
+def build(folder, name="edge"):
+    db = folder / f"{name}.duckdb"
+    report = folder / f"{name}.json"
+    run(folder, db, report)
+    return db, report
+
+
+@pytest.fixture
+def edge_client(tmp_path, monkeypatch):
+    write_cohort(tmp_path, size=10, rare_codes=True)
+    db, report = build(tmp_path)
+    monkeypatch.setenv("CLINQUERY_DB", str(db))
+    monkeypatch.setenv("CLINQUERY_REPORT", str(report))
+    with TestClient(app) as client:
+        yield client
+
+
+def test_query_suppresses_exactly_nine_patients(edge_client):
+    response = edge_client.post("/query", json={"diagnosis_code": "fictional-rare-diagnosis"})
+    assert response.status_code == 200
+    assert response.json() == SUPPRESSED
+
+
+def test_code_catalog_requires_ten_distinct_patients_for_each_code_type(edge_client):
+    response = edge_client.get("/codes")
+    assert response.status_code == 200
+    catalog = response.json()
+    # Each rare code has 18 accepted records across nine distinct patients.
+    for category, common, rare in [
+        ("diagnosis_codes", "44054006", "fictional-rare-diagnosis"),
+        ("drug_codes", "860975", "fictional-rare-drug"),
+        ("lab_codes", "4548-4", "fictional-rare-lab"),
+    ]:
+        counts = {entry["code"]: entry["patient_count"] for entry in catalog[category]}
+        assert counts[common] == 10
+        assert rare not in counts
+
+
+def test_prediabetes_alone_is_excluded_from_official_count(tmp_path, monkeypatch):
+    patients = write_cohort(tmp_path, size=11)
+    conditions = [(patients[0], "2022-05-10", "", "15777000")]
+    conditions.extend((patient, "2022-05-10", "", "44054006") for patient in patients[1:])
+    write_csv(tmp_path, "conditions", "PATIENT START STOP CODE", conditions)
+    db, report = build(tmp_path)
+    assert json.loads(report.read_text())["research_count"] == 10
+    monkeypatch.setenv("CLINQUERY_DB", str(db))
+    with TestClient(app) as client:
+        response = client.get("/research-question")
+    assert response.status_code == 200
+    assert response.json() == {
+        "patient_count": 10,
+        "funnel": {"diagnosed": 10, "first_rx": 10, "adults": 10, "qualified": 10},
+    }
+
+
+@pytest.mark.parametrize(("lab_day", "expected"), [(10, 0), (11, 1)], ids=["same-day", "next-day"])
+def test_utc_timestamps_use_written_calendar_day(tmp_path, lab_day, expected):
+    write_cohort(tmp_path, start="2022-05-10T23:55:00Z",
+                 lab_date=f"2022-05-{lab_day}T00:05:00Z")
+    db, report = build(tmp_path)
+    with duckdb.connect(str(db), read_only=True) as con:
+        assert con.execute("SELECT start FROM medications").fetchone() == (date(2022, 5, 10),)
+        assert con.execute("SELECT date FROM observations").fetchone() == (date(2022, 5, lab_day),)
+    assert json.loads(report.read_text())["research_count"] == expected
+
+
+@pytest.mark.parametrize(("start_day", "age", "expected"), [(27, 17, 0), (28, 18, 1)],
+                         ids=["before-anniversary", "on-anniversary"])
+def test_february_29_uses_february_28_anniversary(tmp_path, start_day, age, expected):
+    write_cohort(tmp_path, birth="2000-02-29", start=f"2018-02-{start_day}",
+                 lab_date="2018-03-01")
+    db, report = build(tmp_path)
+    with duckdb.connect(str(db), read_only=True) as con:
+        assert con.execute("SELECT adult_date FROM patients").fetchone() == (date(2018, 2, 28),)
+        assert con.execute("SELECT age_at_start FROM medications").fetchone() == (age,)
+    assert json.loads(report.read_text())["research_count"] == expected
+
+
+def test_hmac_key_controls_pseudonyms_without_leaking(tmp_path, monkeypatch):
+    write_cohort(tmp_path, size=2, orphan="fictional-hmac-orphan")
+    first_key, second_key = (secrets.token_hex(24) for _ in range(2))
+    pseudonyms = []
+    for name, key in [("first", first_key), ("repeat", first_key), ("other", second_key)]:
+        monkeypatch.setenv("CLINQUERY_HMAC_KEY", key)
+        db, report = build(tmp_path, name)
+        with duckdb.connect(str(db), read_only=True) as con:
+            ids = set(con.execute("SELECT Id FROM patients").fetchall())
+            assert len(ids) == 2
+            for table in ("conditions", "medications", "observations"):
+                assert set(con.execute(f"SELECT PATIENT FROM {table}").fetchall()) == ids
+            ledgers = [con.execute(f"SELECT * FROM {table}").fetchall()
+                       for table in ("rejection_rows", "rejections")]
+        pseudonyms.append(ids)
+        artifacts = report.read_text() + repr(ledgers)
+        if first_key in artifacts or second_key in artifacts:
+            pytest.fail("A generated fixture key appeared in a report or rejection ledger.")
+
+    assert pseudonyms[0] == pseudonyms[1]
+    assert pseudonyms[0].isdisjoint(pseudonyms[2])
+
+
+def test_every_child_table_rejects_orphan_with_safe_row_reference(tmp_path):
+    orphan = "fictional-unlinked-patient"
+    write_cohort(tmp_path, orphan=orphan)
+    db, report = build(tmp_path)
+    report_text = report.read_text()
+    stats = json.loads(report_text)
+    children = ("conditions", "medications", "observations")
+    with duckdb.connect(str(db), read_only=True) as con:
+        ledger = con.execute(
+            "SELECT * FROM rejection_rows ORDER BY source_file"
+        ).fetchall()
+        summary = con.execute("SELECT * FROM rejections ORDER BY source_file").fetchall()
+        for table in children:
+            assert con.execute(f"SELECT count(*) FROM {table}").fetchone() == (1,)
+            assert stats["tables"][table] == {
+                "input_rows": 2, "accepted_rows": 1, "rejected_rows": 1,
+            }
+    assert ledger == [(f"{table}.csv", 3, "unknown_patient") for table in children]
+    assert summary == [(f"{table}.csv", "unknown_patient", 1) for table in children]
+    assert stats["rejections"] == [
+        {"source_file": file, "reason": reason, "row_count": count}
+        for file, reason, count in summary
+    ]
+    assert not any(marker in report_text + repr(ledger) + repr(summary)
+                   for marker in (orphan, "fictional-edge-0", "Fictional private description"))
+
+
+@pytest.mark.parametrize("field", ["diagnosis_code", "drug_name", "lab_code", "lab_unit"])
+def test_sql_like_filter_is_treated_as_literal_data(edge_client, field):
+    response = edge_client.post("/query", json={field: "' OR 1=1 --"})
+    assert response.status_code == 200
+    assert response.json() == SUPPRESSED
+
+
+@pytest.mark.parametrize(("payload", "status"), [
+    ({"lab_code": "4548-4", "lab_operator": "!=", "lab_value": 5.7}, 422),
+    ({"lab_code": "4548-4", "lab_operator": "LIKE", "lab_value": 5.7}, 422),
+    ({"lab_code": "4548-4", "lab_operator": ">"}, 422),
+    ({"lab_code": "4548-4", "lab_value": 5.7}, 422),
+    ({"lab_operator": ">", "lab_value": 5.7}, 400),
+], ids=["not-equal", "like", "missing-value", "missing-operator", "missing-code"])
+def test_query_rejects_invalid_comparisons(edge_client, payload, status):
+    response = edge_client.post("/query", json=payload)
+    assert response.status_code == status
+    expected = "Invalid query filters." if status == 422 else "Specify lab_code for numeric comparisons."
+    assert response.json() == {"detail": expected}
