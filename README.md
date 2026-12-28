@@ -110,16 +110,13 @@ For a production build check, run `cd frontend && npm run build` from the root a
 
 ## Pipeline Studio
 
-Studio is optional. Set `CLINQUERY_STUDIO_ROOT` to a trusted local folder containing the four inputs, or to a parent containing approved immediate subfolders. Give the server a private `CLINQUERY_STUDIO_TOKEN`. For example, with FastAPI stopped, run these commands in Bash or Zsh from the project root.
+Stop any existing FastAPI process, then enable Studio with one command from the project root. The input directory can contain the four CSVs directly or contain approved immediate subfolders.
 
 ```sh
-export CLINQUERY_STUDIO_ROOT="$PWD/data"
-printf 'Enter a private, strong Studio token: '
-read -rs CLINQUERY_STUDIO_TOKEN
-export CLINQUERY_STUDIO_TOKEN
-printf '\n'
-.venv/bin/python -m uvicorn src.api:app --host 127.0.0.1 --no-access-log --no-proxy-headers
+.venv/bin/python -m scripts.start_studio --input-dir "./coherent-clinical-data-csv"
 ```
+
+The launcher writes a fresh token to the private, Git-ignored file `outputs/.studio-token`. Open it locally in your editor and copy the token.
 
 Open **Pipeline Studio**, enter the same token, find approved folders, validate headers and choose whether to shift dates. Build and activate a candidate after reviewing its counts. Studio refuses symlink escapes and arbitrary client paths, checks a local client and origin, runs one job at a time and uses isolated temporary directories. Use a single loopback server with a trusted, stable source folder. Activation lasts until the server exits. For durable outputs, run the CLI. Rebuild old schema artifacts before use.
 

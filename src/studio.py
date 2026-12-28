@@ -38,9 +38,13 @@ def unavailable():
     return HTTPException(404, "Approved dataset unavailable.")
 
 
+def configured():
+    return bool(os.environ.get("CLINQUERY_STUDIO_ROOT") and os.environ.get("CLINQUERY_STUDIO_TOKEN"))
+
+
 def authorize(request: Request, x_clinquery_studio_token: str = Header(default="")):
     expected = os.environ.get("CLINQUERY_STUDIO_TOKEN")
-    if not expected or not os.environ.get("CLINQUERY_STUDIO_ROOT"):
+    if not configured():
         raise HTTPException(404, "Pipeline Studio is disabled.")
     try:
         local = request.client and ipaddress.ip_address(request.client.host).is_loopback

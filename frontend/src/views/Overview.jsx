@@ -31,7 +31,7 @@ const rules = {
   ],
 };
 
-export default function Overview({ stats, research, openResearch }) {
+export default function Overview({ stats, research, openResearch, openStudio }) {
   if (!stats.tables) return <p className="notice alert">{stats.reason}</p>;
   const raw = Object.values(stats.tables).reduce(
     (n, row) => n + row.input_rows,
@@ -77,6 +77,10 @@ export default function Overview({ stats, research, openResearch }) {
             </div>
           ))}
         </dl>
+      </div>
+      <div className="between studio-entry">
+        <div><h2>Build a research dataset</h2><p>Validate, process and activate local clinical files.</p></div>
+        <button className="action" onClick={openStudio}>Open Pipeline Studio</button>
       </div>
       <Pipeline tables={stats.tables} />
       <section className="ledger">

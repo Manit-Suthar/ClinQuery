@@ -13,6 +13,7 @@ async function studioRequest(path, token, body) {
 }
 
 export default function Studio({ activate }) {
+  const [enabled, setEnabled] = useState(null);
   const [token, setToken] = useState("");
   const [datasets, setDatasets] = useState([]);
   const [dataset, setDataset] = useState("");
@@ -21,6 +22,17 @@ export default function Studio({ activate }) {
   const [job, setJob] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(api + "/studio-status", { signal: controller.signal })
+      .then(response => response.ok ? response.json() : Promise.reject())
+      .then(data => setEnabled(data.enabled))
+      .catch(() => {
+        if (!controller.signal.aborted) setEnabled(false);
+      });
+    return () => controller.abort();
+  }, []);
 
   async function execute(operation) {
     setBusy(true);
@@ -46,7 +58,17 @@ export default function Studio({ activate }) {
 
   return <section className="guide studio">
     <h2>Pipeline Studio</h2>
-    <p>Build a candidate from an approved local folder, then activate it for research.</p>
+    <p>Validate four source files, build a private candidate and activate it for research.</p>
+    {enabled !== true ? <div className="studio-step">
+      {enabled === null ? <p role="status">Checking local Studio…</p> : <>
+        <h3>Start the Studio-enabled API</h3>
+        <p>Stop the existing API first, then run this from the project root and reload this page.</p>
+        <pre>.venv/bin/python -m scripts.start_studio --input-dir ./coherent-clinical-data-csv</pre>
+      </>}
+    </div> : <div className="studio-layout">
+    <div className="studio-step">
+    <h3>1. Connect and validate</h3>
+    <p>The launcher writes your private token to <code>outputs/.studio-token</code>.</p>
     <label>Local Studio token<input type="password" autoComplete="off" value={token}
       onChange={e => setToken(e.target.value)} disabled={job?.state === "running"}/></label>
     <button className="action" disabled={!token || busy || job?.state === "running"}
@@ -76,6 +98,10 @@ export default function Studio({ activate }) {
     </>}
     {error && <p className="alert" role="alert">{error}</p>}
     {error && job?.state === "running" && <button onClick={()=>{setError("");setJob({...job});}}>Resume polling</button>}
+    </div>
+    <div className="studio-step">
+    <h3>2. Review and activate</h3>
+    {!job && <p>Processing progress and validation results will appear here.</p>}
     {job && <div className="translation" aria-live="polite">
       <strong>{job.state} · {job.stage}</strong><p>{job.rows.toLocaleString()} rows processed in this stage · {job.elapsed_seconds}s elapsed</p>
       {job.error && <p className="alert">{job.error}</p>}
@@ -88,6 +114,8 @@ export default function Studio({ activate }) {
           activate();
         })}>Activate dataset</button>
       </>}
+    </div>}
+    </div>
     </div>}
   </section>;
 }

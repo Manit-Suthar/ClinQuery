@@ -428,3 +428,14 @@ def test_exact_measurement_queries_can_share_a_database(edge_client):
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         assert list(pool.map(request, range(20))) == [200] * 20
+
+
+def test_studio_status_does_not_publish_configuration(tmp_path, monkeypatch):
+    monkeypatch.delenv("CLINQUERY_STUDIO_ROOT", raising=False)
+    monkeypatch.delenv("CLINQUERY_STUDIO_TOKEN", raising=False)
+    with TestClient(app) as client:
+        assert client.get("/studio-status").json() == {"enabled": False}
+        monkeypatch.setenv("CLINQUERY_STUDIO_ROOT", str(tmp_path))
+        monkeypatch.setenv("CLINQUERY_STUDIO_TOKEN", secrets.token_urlsafe(16))
+        assert client.get("/studio-status").json() == {"enabled": True}
+        assert client.get("/pipeline/datasets").status_code == 403

@@ -1673,3 +1673,10 @@ summary {
 .studio .studio-checkbox { display: flex; align-items: center; gap: 8px; }
 .studio input[type="checkbox"] { appearance: auto; width: auto; }
 .studio .translation { margin-top: 24px; }
+
+.studio-entry { margin: 1.5rem 0; padding: 1rem 0; border-block: 1px solid currentColor; }
+.studio-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.studio-step { margin-top: 1rem; padding: 1.2rem; border: 1px solid var(--line, #cdc5b3); min-width: 0; }
+.studio-step label { display: block; margin: 1rem 0; }
+.studio-step pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .studio-layout { grid-template-columns: 1fr; } }

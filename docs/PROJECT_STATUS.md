@@ -84,3 +84,7 @@ The final build processed 1,891,032 source records. It returned 66 unshifted and
 On this Mac, CLI runs took 20.02 s and 20.38 s unshifted and shifted. Peak RSS was 617 MiB and 619 MiB respectively. An earlier timing sample spanned an interruption and was excluded in favor of the completed repeat. For 30 in-process POST requests per mode after one warmup, median latency was 15.42 ms and 15.65 ms, with p95 of 16.55 ms and 19.99 ms. Offline interpretation averaged 0.66 ms over 31 requests in-process. Native browser verification exercised real Studio activation, manual and interpreted research, JSON receipt download, suppression and Privacy Lab. The report fit one page on A4 and Letter.
 
 An external interpretation provider remains deferred. Eight RxNorm product codes and four mixed-unit lab codes remain unresolved or separated. Studio uses local single-process jobs and session activation. This release has no multi-user privacy budget or predictive ML.
+
+### Local Studio startup
+
+The dashboard now links directly to Studio from Overview. Studio shows whether the server is configured, explains the one-command startup and presents validation and activation side by side. The launcher creates a private local token and starts FastAPI on loopback. The default-port dashboard and benchmark build were checked in Chrome.

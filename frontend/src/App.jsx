@@ -145,6 +145,7 @@ export default function App() {
                   activate={() => { setPage(0); connect(); }}
                   load={load}
                   openResearch={() => setPage(1)}
+                  openStudio={() => setPage(4)}
                 />
               </motion.main>
             </AnimatePresence>

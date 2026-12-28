@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .metadata import CODE_PATTERNS, PUBLIC_UNITS
 from .normalization import REGISTRY, VERSION
-from .studio import active_pair, router as studio_router
+from .studio import active_pair, configured, router as studio_router
 from .pipeline import COHORT, FIELDS, NORMALIZATIONS, REASONS
 
 app = FastAPI()
@@ -53,6 +53,11 @@ def connect(db_path=None):
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/studio-status")
+def studio_status():
+    return {"enabled": configured()}
 
 
 @app.get("/stats")
