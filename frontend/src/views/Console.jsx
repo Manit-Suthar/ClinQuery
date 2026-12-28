@@ -108,8 +108,8 @@ export default function Console({
   const [busy, setBusy] = useState(false);
   const [entry, setEntry] = useState(null);
   const [error, setError] = useState("");
-  const unitsFor = (code) =>
-    codes.lab_codes.find((l) => l.code === code)?.units || [];
+  const labFor = (code) => codes.lab_codes.find((lab) => lab.code === code);
+  const unitsFor = (code) => labFor(code)?.units || [];
   const units = unitsFor(form.lab_code);
   const query = parameters(form);
 
@@ -119,7 +119,10 @@ export default function Console({
     const next = { ...form, [field]: value };
     if (field === "lab_code") {
       const options = unitsFor(value);
-      next.lab_unit = options.length === 1 ? options[0] : undefined;
+      next.lab_unit =
+        options.length === 1 && !labFor(value)?.mixed_units
+          ? options[0]
+          : undefined;
       delete next.lab_value;
       delete next.lab_operator;
     }
@@ -160,7 +163,9 @@ export default function Console({
           ? "Choose a lab unit for " +
               values.lab_code +
               " (" +
-              units.map((u) => u || "unspecified").join(" or ") +
+              (unitsFor(values.lab_code)
+                .map((u) => u || "unspecified")
+                .join(" or ") || "no unit choices available in the catalog") +
               ")."
           : e.message,
       );

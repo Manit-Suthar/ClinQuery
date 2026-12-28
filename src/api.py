@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, model_validator
 
+from .metadata import CODE_PATTERNS, PUBLIC_UNITS
 from .pipeline import COHORT, FIELDS, NORMALIZATIONS, REASONS
 
 app = FastAPI()
@@ -46,6 +47,10 @@ def health():
 def stats():
     try:
         report = json.loads(Path(os.getenv("CLINQUERY_REPORT", "./outputs/pipeline_report.json")).read_text())
+        with connect() as db:
+            metadata = db.execute("SELECT run_id, dates_shifted FROM build_metadata").fetchone()
+        if metadata != (report["run_id"], report["dates_shifted"]):
+            raise ValueError
         tables = {t: {k: int(report["tables"][t][k]) for k in
                       ("input_rows", "accepted_rows", "rejected_rows")} for t in FIELDS}
         if tables["patients"]["accepted_rows"] < MINIMUM:
@@ -58,8 +63,8 @@ def stats():
                                    row_count=int(r["row_count"])))
         return dict(tables=tables, rejections=rejections, dates_shifted=bool(report["dates_shifted"]),
                     normalization_stats={k: int(report["normalization_stats"][k]) for k in NORMALIZATIONS})
-    except (OSError, ValueError, TypeError, KeyError):
-        raise HTTPException(503, "Pipeline report unavailable.") from None
+    except (OSError, ValueError, TypeError, KeyError, duckdb.Error):
+        raise HTTPException(503, "Pipeline database and report must come from the same current run.") from None
 
 
 @app.get("/research-question")
@@ -137,8 +142,12 @@ def count_cohort(db, filters):
         params.append(unit)
     if filters.lab_operator is not None:
         # Only the five validated SQL operator tokens can reach this expression.
-        lab.append(f"try_cast(value AS DOUBLE) {filters.lab_operator} ?")
-        params.append(filters.lab_value)
+        if (filters.lab_code == "4548-4" and unit == "%" and
+                filters.lab_operator == ">" and filters.lab_value == 5.7):
+            lab.append("above_threshold")
+        else:
+            lab.append(f"try_cast(value AS DOUBLE) {filters.lab_operator} ?")
+            params.append(filters.lab_value)
     if filters.require_lab_after_drug:
         lab.append("date > rx.first_day")
     if lab:
@@ -149,7 +158,7 @@ def count_cohort(db, filters):
     if count < MINIMUM:
         return SUPPRESSED
     result = {"patient_count": count}
-    if unit is not None:
+    if unit in PUBLIC_UNITS:
         result["lab_unit"] = unit
     return result
 
@@ -161,18 +170,34 @@ def codes():
     result = {}
     with connect() as db:
         for key, (table, column) in catalogs.items():
+            pattern = CODE_PATTERNS.get(table) if column == "code" else "metformin"
             if key == "lab_codes":
                 rows = db.execute("""
-                    SELECT code, count(DISTINCT patient) AS n,
-                           list_sort(list(DISTINCT coalesce(units, '')))
-                    FROM observations WHERE code <> '' GROUP BY code
-                    HAVING n >= ? ORDER BY n DESC, code LIMIT 100
-                """, [MINIMUM]).fetchall()
-                result[key] = [dict(code=c, patient_count=n, units=u) for c, n, u in rows]
+                    WITH ranked AS (
+                        SELECT code, count(DISTINCT patient) AS n, count(DISTINCT coalesce(units, '')) > 1 AS mixed
+                        FROM observations
+                        WHERE regexp_full_match(code, ?) GROUP BY code
+                        HAVING n >= ? ORDER BY n DESC, code LIMIT 100
+                    ), unit_counts AS (
+                        SELECT code, coalesce(units, '') AS unit, count(DISTINCT patient) AS n
+                        FROM observations JOIN ranked USING (code)
+                        GROUP BY code, unit
+                    )
+                    SELECT ranked.code, ranked.n, ranked.mixed, unit_counts.unit
+                    FROM ranked LEFT JOIN unit_counts
+                      ON ranked.code = unit_counts.code AND unit_counts.n >= ?
+                    ORDER BY ranked.n DESC, ranked.code, unit_counts.unit
+                """, [pattern, MINIMUM, MINIMUM]).fetchall()
+                labs = {}
+                for code, count, mixed, unit in rows:
+                    entry = labs.setdefault(code, dict(code=code, patient_count=count, mixed_units=mixed, units=[]))
+                    if unit in PUBLIC_UNITS:
+                        entry["units"].append(unit)
+                result[key] = list(labs.values())
                 continue
             rows = db.execute(f"""SELECT {column}, count(DISTINCT patient) AS n FROM {table}
-                              WHERE {column} <> '' GROUP BY 1 HAVING n >= ?
-                              ORDER BY n DESC, 1 LIMIT 100""", [MINIMUM]).fetchall()
+                              WHERE regexp_full_match({column}, ?) GROUP BY 1 HAVING n >= ?
+                              ORDER BY n DESC, 1 LIMIT 100""", [pattern, MINIMUM]).fetchall()
             result[key] = [{column: code, "patient_count": count} for code, count in rows]
     return result
 

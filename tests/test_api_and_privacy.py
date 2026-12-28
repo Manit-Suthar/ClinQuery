@@ -33,11 +33,11 @@ def test_endpoints_and_privacy(service):
     assert research["patient_count"] == 10 and list(research["funnel"].values()) == [10]*4
     assert codes["diagnosis_codes"] == [{"code": "44054006", "patient_count": 10}]
     for payload, expected in [
-        ({"diagnosis_code": "44054006", "drug_name": "METFORMIN", "lab_code": "demo-lab",
+        ({"diagnosis_code": "44054006", "drug_name": "METFORMIN", "lab_code": "999100-1",
           "lab_operator": "=", "lab_value": 12.5, "require_lab_after_drug": True,
           "min_age_at_drug": 22}, {"patient_count": 10, "lab_unit": "mg/L"}),
         ({"drug_code": "860975", "min_age_at_drug": 23}, SUPPRESSED),
-        ({"diagnosis_code": "rare-demo"}, SUPPRESSED),
+        ({"diagnosis_code": "99910001"}, SUPPRESSED),
         ({"diagnosis_code": "absent"}, SUPPRESSED),
     ]:
         response = client.post("/query", json=payload)
@@ -66,17 +66,17 @@ def test_demo():
 
 def test_lab_units(service):
     client, paths = service
-    payload = {"lab_code": "demo-lab"}
+    payload = {"lab_code": "999100-1"}
     assert client.post("/query", json=payload).json()["lab_unit"] == "mg/L"
     with duckdb.connect(paths["CLINQUERY_DB"]) as db:
-        db.execute("UPDATE observations SET units='%' WHERE code='demo-lab'")
+        db.execute("UPDATE observations SET units='%' WHERE code='999100-1'")
         db.execute("""INSERT INTO observations SELECT patient, date, code, value, 'mmol/mol',
-                      above_threshold FROM observations WHERE code='demo-lab' LIMIT 1""")
+                      above_threshold FROM observations WHERE code='999100-1' LIMIT 1""")
     assert client.post("/query", json=payload).status_code == 400
     assert client.post("/query", json=dict(payload, lab_unit="%")).json()["patient_count"] == 10
     assert client.post("/query", json=dict(payload, lab_unit="mmol/mol")).json() == SUPPRESSED
     labs = client.get("/codes").json()["lab_codes"]
-    assert next(r["units"] for r in labs if r["code"] == "demo-lab") == ["%", "mmol/mol"]
+    assert next(r["units"] for r in labs if r["code"] == "999100-1") == ["%"]
 
 
 def test_demo_endpoints(monkeypatch, tmp_path):

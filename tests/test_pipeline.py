@@ -32,7 +32,7 @@ def test_clinical_pipeline(tmp_path, monkeypatch, shift):
         patients.append((pid, birth, "", "ImaginaryFirstname", "ImaginarySurname", "fake-ssn"))
         conditions.append((pid, "2025-01-01", "", "44054006"))
         medications.extend([(pid, "2024-03-10", "", "860975", "test tablet"),
-                            (pid, "2024-03-01T00:10:00+10:00", "", "x", "metformin XR")])
+                            (pid, "2024-03-01T00:10:00+10:00", "", "999100", "metformin XR")])
         observations.append((pid, f"2024-03-{lab_day}T23:59:00-08:00", "4548-4", value, "%"))
     pid = patients[0][0]
     observations.extend([observations[0], (pid, "2024-03-03", "4548-4", "7", "%"),

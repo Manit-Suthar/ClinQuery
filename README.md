@@ -22,7 +22,7 @@ The commands use the virtual environment directly. You can run the [synthetic ch
 
 ### 2. Build the local database
 
-**The clinical dataset is not included in this repository.** Supply any folder containing the four files below. Match the filenames and header capitalization. Additional columns are allowed.
+**The clinical dataset is supplied separately.** Use the four-file Dumroo Problem 3 export from MITRE’s Coherent Data Set. The brief identifies its license as CC BY 4.0. Any folder with the same four-file layout also works. Match the filenames and header capitalization. Additional columns are allowed.
 
 | File | Required headers |
 | --- | --- |
@@ -41,7 +41,7 @@ Replace `./data` with your input folder. Keep the quotes for paths containing sp
 
 - Append `--shift-dates` to apply one consistent day offset per patient. The pipeline computes age and the eighteenth birthday before shifting.
 - For stable pseudonyms across runs, supply `CLINQUERY_HMAC_KEY` through your private environment. Otherwise the CLI generates a random key for that run. The pipeline never saves or logs it.
-- The CLI writes its result to `research_count` in the JSON report. The report contains exact local counts, including small results. Keep the inputs, database and report private. Rerunning with the same destinations replaces both files.
+- The CLI writes its result to `research_count` in the JSON report. The report contains exact local counts, including small results. Keep the inputs, database and report private. Rerunning with the same destinations replaces both files. Stop the API before rebuilding or switching artifacts. The dashboard checks the database and report run IDs. Rebuild artifacts produced before run IDs were introduced.
 
 ### 3. Start FastAPI in terminal one
 
@@ -79,10 +79,18 @@ The supplied benchmark produced **66 unique patients**. Different inputs can pro
 | `GET /health` | Service status |
 | `GET /stats` | Table volumes, rejection summaries, normalization counts and date-shift state |
 | `GET /research-question` | Official count and stage counts, or suppression if any stage is below ten |
-| `GET /codes` | Common diagnosis, medication and lab choices with at least ten patients per entry, including lab units |
+| `GET /codes` | Common diagnosis, medication and lab choices. A lab unit is listed only if at least ten patients have that unit. |
 | `POST /query` | Distinct patient count or suppression. Send `lab_unit` when a lab code has multiple units or the API returns HTTP 400. |
 | `GET /demo/bad-inputs` | Five checks on temporary fictional data |
 | `GET /demo/differencing-attack` | Fictional cohort subtraction and possible defenses |
+
+## Independently verify the benchmark
+
+Run this standard-library checker against the four source files. It validates the research count without the pipeline or DuckDB. Use it on the supplied benchmark. Input cleaning and rejection accounting belong to the main pipeline.
+
+```sh
+.venv/bin/python scripts/check_research.py --input-dir "./data"
+```
 
 ## Synthetic checks
 

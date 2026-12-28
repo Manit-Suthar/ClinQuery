@@ -25,12 +25,12 @@ def build(folder):
                      [(p, "2000-02-01", "", *MARKERS[2:]) for p in ids]),
         "conditions": (["PATIENT", "START", "STOP", "CODE"],
                        [(p, "2024-01-01", "", "44054006") for p in ids]
-                       + [(ids[0], "2024-01-01", "", "rare-demo")]),
+                       + [(ids[0], "2024-01-01", "", "99910001")]),
         "medications": (["PATIENT", "START", "STOP", "CODE", "DESCRIPTION"],
                         [(p, "2023-01-01", "", "860975", "Metformin") for p in ids]),
         "observations": (["PATIENT", "DATE", "CODE", "VALUE", "UNITS"],
                          [(p, "2023-01-02", "4548-4", "5.8", "%") for p in ids]
-                         + [(p, "2023-01-03T01:00:00Z", "demo-lab", "12.5", "mg/L") for p in ids]
+                         + [(p, "2023-01-03T01:00:00Z", "999100-1", "12.5", "mg/L") for p in ids]
                          + [(ids[0], "2023-02-01", "4548-4", "8", "mmol/mol"),
                             (ids[0], "2023-02-30", "4548-4", "8", "%"),
                             (MARKERS[1], "2023-02-01", "4548-4", "8", "%"),
@@ -51,7 +51,7 @@ def main():
         paths = build(Path(tmp))
         with patch.dict(os.environ, paths), TestClient(app) as client:
             responses = [client.get(path) for path in ("/health", "/stats", "/research-question", "/codes")]
-            attack = client.post("/query", json={"diagnosis_code": "rare-demo"})
+            attack = client.post("/query", json={"diagnosis_code": "99910001"})
             for response in [*responses, attack]:
                 response.raise_for_status()
             caught = {r["reason"]: r["row_count"] for r in responses[1].json()["rejections"]}

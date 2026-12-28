@@ -1,4 +1,4 @@
-"""Build a deidentified clinical DuckDB from four source CSVs."""
+"""Build a pseudonymized clinical DuckDB from four source CSVs."""
 import argparse
 import calendar
 import csv
@@ -16,6 +16,11 @@ from pathlib import Path
 
 import duckdb
 
+if __package__:
+    from .metadata import CODE_PATTERNS, PUBLIC_UNITS
+else:
+    from metadata import CODE_PATTERNS, PUBLIC_UNITS
+
 
 # Allowlist output columns. Free-text descriptions and encounter IDs stay private.
 FIELDS = {
@@ -28,7 +33,7 @@ DATES = {"BIRTHDATE", "DEATHDATE", "START", "STOP", "DATE", "adult_date"}
 NORMALIZATIONS = ("timestamp_rows", "metformin_rows", "blank_optional_date_rows",
                   "hba1c_unit_pass_rows", "free_text_values_removed")
 REASONS = {"missing_patient", "unknown_patient", "conflicting_patient_record", "invalid_date",
-           "wrong_hba1c_unit", "non_numeric_hba1c", "incorrect_field_count", "exact_duplicate"}
+           "wrong_hba1c_unit", "non_numeric_hba1c", "incorrect_field_count", "exact_duplicate", "invalid_code", "unsafe_unit"}
 COHORT = """
 WITH diagnosed AS (
     SELECT Id FROM patients p WHERE EXISTS (
@@ -70,7 +75,7 @@ class Rejected(Exception):
     """Contains only a fixed reason label."""
 
 
-def clean(table, row, identities, key, shift, norms):
+def clean(table, row, identities, key, shift_key, norms):
     id_col = FIELDS[table][0]
     raw = row[id_col]
     if not raw.strip():
@@ -81,9 +86,13 @@ def clean(table, row, identities, key, shift, norms):
         if raw in identities:
             raise Rejected("conflicting_patient_record")
         token = hmac.digest(key, raw.encode(), "sha256").hex()
-        offset = int(token[:8], 16) % 731 - 365 if shift else 0
+        offset = 0
+        if shift_key is not None:
+            offset = int.from_bytes(hmac.digest(shift_key, raw.encode(), "sha256")[:4], "big") % 731 - 365
     else:
         token, offset, birth = identities[raw]
+        if row["CODE"] in identities or not re.fullmatch(CODE_PATTERNS[table], row["CODE"]):
+            raise Rejected("invalid_code")
 
     touched = []
     timestamp = False
@@ -117,6 +126,10 @@ def clean(table, row, identities, key, shift, norms):
         hba = row["CODE"] == "4548-4"
         if hba and row["UNITS"].strip() != "%":
             raise Rejected("wrong_hba1c_unit")
+        unit = row["UNITS"].strip()
+        if unit in identities or unit not in PUBLIC_UNITS:
+            raise Rejected("unsafe_unit")
+        row["UNITS"] = unit
         try:
             value = Decimal(row["VALUE"])
             if not value.is_finite():
@@ -149,7 +162,7 @@ def flush(db, table, batch):
         batch.clear()
 
 
-def ingest(db, folder, table, identities, key, shift, norms):
+def ingest(db, folder, table, identities, key, shift_key, norms):
     fields = FIELDS[table]
     types = ["DATE" if c in DATES else "BOOLEAN" if c == "above_threshold"
              else "INTEGER" if c == "age_at_start" else "VARCHAR" for c in fields]
@@ -178,7 +191,7 @@ def ingest(db, folder, table, identities, key, shift, norms):
                     record = json.dumps(values, ensure_ascii=False)
                     if not seen.execute("INSERT OR IGNORE INTO seen VALUES (?)", (record,)).rowcount:
                         raise Rejected("exact_duplicate")
-                    batch.append(clean(table, dict(zip(header, values)), identities, key, shift, norms))
+                    batch.append(clean(table, dict(zip(header, values)), identities, key, shift_key, norms))
                     stats["accepted_rows"] += 1
                 except Rejected as exc:
                     rejected.append((filename, number, str(exc)))
@@ -203,18 +216,21 @@ def run(folder, output, report, shift=False):
         path.parent.mkdir(parents=True, exist_ok=True)
     secret = os.environ.get("CLINQUERY_HMAC_KEY")
     key = secret.encode() if secret else secrets.token_bytes(32)
+    shift_key = hmac.digest(key, b"ClinQuery date offset key", "sha256") if shift else None
+    run_id = secrets.token_hex(16)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         path = Path(tmp) / "clean.duckdb"
         with duckdb.connect(str(path)) as db:
+            db.execute("CREATE TABLE build_metadata AS SELECT ? AS run_id, ? AS dates_shifted", [run_id, shift])
             db.execute("CREATE TABLE rejection_rows(source_file VARCHAR,row_number BIGINT,reason VARCHAR)")
             ids = {}
             norms = dict.fromkeys(NORMALIZATIONS, 0)
-            stats = {t: ingest(db, folder, t, ids, key, shift, norms) for t in FIELDS}
+            stats = {t: ingest(db, folder, t, ids, key, shift_key, norms) for t in FIELDS}
             db.execute("""CREATE TABLE rejections AS SELECT source_file, reason, count(*) row_count
                        FROM rejection_rows GROUP BY ALL ORDER BY source_file, reason""")
             summary = [dict(zip(("source_file", "reason", "row_count"), r))
                        for r in db.execute("SELECT * FROM rejections").fetchall()]
-            result = dict(research_count=db.execute(RESEARCH).fetchone()[0], tables=stats,
+            result = dict(run_id=run_id, research_count=db.execute(RESEARCH).fetchone()[0], tables=stats,
                           rejections=summary, dates_shifted=shift, normalization_stats=norms)
         with tempfile.TemporaryDirectory(dir=report.parent) as report_tmp:
             staged = Path(report_tmp) / "report.json"

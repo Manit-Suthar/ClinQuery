@@ -1,3 +1,4 @@
+import csv
 import json
 import secrets
 import sys
@@ -23,10 +24,10 @@ def write_cohort(folder, size=1, *, birth="1980-01-01", diagnosis="44054006",
     observations = [(patient, lab_date, "4548-4", "5.8", "%") for patient in patients]
     if rare_codes:
         for day in ("2022-05-12", "2022-05-13"):
-            conditions.extend((patient, day, "", "fictional-rare-diagnosis") for patient in patients[:9])
-            medications.extend((patient, day, "", "fictional-rare-drug", "Fictional drug")
+            conditions.extend((patient, day, "", "99910001") for patient in patients[:9])
+            medications.extend((patient, day, "", "99910002", "Fictional drug")
                                for patient in patients[:9])
-            observations.extend((patient, day, "fictional-rare-lab", "2", "mg/L")
+            observations.extend((patient, day, "999100-1", "2", "mg/L")
                                 for patient in patients[:9])
     if orphan:
         conditions.append((orphan, start, "", diagnosis))
@@ -58,7 +59,7 @@ def edge_client(tmp_path, monkeypatch):
 
 
 def test_query_suppresses_exactly_nine_patients(edge_client):
-    response = edge_client.post("/query", json={"diagnosis_code": "fictional-rare-diagnosis"})
+    response = edge_client.post("/query", json={"diagnosis_code": "99910001"})
     assert response.status_code == 200
     assert response.json() == SUPPRESSED
 
@@ -69,9 +70,9 @@ def test_code_catalog_requires_ten_distinct_patients_for_each_code_type(edge_cli
     catalog = response.json()
     # Each rare code has 18 accepted records across nine distinct patients.
     for category, common, rare in [
-        ("diagnosis_codes", "44054006", "fictional-rare-diagnosis"),
-        ("drug_codes", "860975", "fictional-rare-drug"),
-        ("lab_codes", "4548-4", "fictional-rare-lab"),
+        ("diagnosis_codes", "44054006", "99910001"),
+        ("drug_codes", "860975", "99910002"),
+        ("lab_codes", "4548-4", "999100-1"),
     ]:
         counts = {entry["code"]: entry["patient_count"] for entry in catalog[category]}
         assert counts[common] == 10
@@ -187,3 +188,96 @@ def test_query_rejects_invalid_comparisons(edge_client, payload, status):
     assert response.status_code == status
     expected = "Invalid query filters." if status == 422 else "Specify lab_code for numeric comparisons."
     assert response.json() == {"detail": expected}
+
+
+def test_official_and_generic_queries_agree_at_sub_float_precision(tmp_path, monkeypatch):
+    patients = write_cohort(tmp_path, size=11)
+    observations = [(patient, "2022-05-11", "4548-4", "5.70000000000000001", "%")
+                    for patient in patients[:10]]
+    observations.append((patients[-1], "2022-05-11", "4548-4", "5.7", "%"))
+    write_csv(tmp_path, "observations", "PATIENT DATE CODE VALUE UNITS", observations)
+    db, report = build(tmp_path)
+    monkeypatch.setenv("CLINQUERY_DB", str(db))
+    assert json.loads(report.read_text())["research_count"] == 10
+    filters = {
+        "diagnosis_code": "44054006", "drug_name": "metformin",
+        "min_age_at_drug": 18, "lab_code": "4548-4", "lab_unit": "%",
+        "lab_operator": ">", "lab_value": 5.7, "require_lab_after_drug": True,
+    }
+    with TestClient(app) as client:
+        official = client.get("/research-question")
+        generic = client.post("/query", json=filters)
+    assert official.status_code == generic.status_code == 200
+    assert official.json()["patient_count"] == generic.json()["patient_count"] == 10
+
+
+def test_stats_refuses_mismatched_runs_and_recovers(tmp_path, monkeypatch):
+    write_cohort(tmp_path, size=10)
+    db, _ = build(tmp_path, "first")
+    _, other_report = build(tmp_path, "second")
+    monkeypatch.setenv("CLINQUERY_DB", str(db))
+    monkeypatch.setenv("CLINQUERY_REPORT", str(other_report))
+    with TestClient(app) as client:
+        assert client.get("/stats").status_code == 503
+        monkeypatch.setenv("CLINQUERY_REPORT", str(tmp_path / "first.json"))
+        assert client.get("/stats").json()["tables"]["patients"]["accepted_rows"] == 10
+
+
+def test_pipeline_rejects_metadata_with_unexpected_text(tmp_path, monkeypatch):
+    patients = write_cohort(tmp_path, size=10)
+    marker = "Fictional street address"
+    write_csv(tmp_path, "conditions", "PATIENT START STOP CODE",
+              [(patient, "2022-05-10", "", marker) for patient in patients])
+    write_csv(tmp_path, "observations", "PATIENT DATE CODE VALUE UNITS",
+              [(patient, "2022-05-11", "999100-1", "2", marker) for patient in patients])
+    db, report = build(tmp_path)
+    monkeypatch.setenv("CLINQUERY_DB", str(db))
+    report_text = report.read_text()
+    assert json.loads(report_text)["rejections"] == [
+        {"source_file": "conditions.csv", "reason": "invalid_code", "row_count": 10},
+        {"source_file": "observations.csv", "reason": "unsafe_unit", "row_count": 10},
+    ]
+    with duckdb.connect(str(db), read_only=True) as con:
+        assert con.execute("SELECT count(*) FROM conditions").fetchone() == (0,)
+        assert con.execute("SELECT count(*) FROM observations").fetchone() == (0,)
+    with TestClient(app) as client:
+        codes = client.get("/codes")
+    assert codes.status_code == 200
+    assert marker not in report_text + codes.text
+    assert codes.json()["lab_codes"] == []
+
+
+def test_bad_csv_does_not_replace_a_working_pair(tmp_path):
+    write_cohort(tmp_path)
+    db, report = build(tmp_path)
+    original = (db.read_bytes(), report.read_bytes())
+    (tmp_path / "observations.csv").write_text(
+        'PATIENT,DATE,CODE,VALUE,UNITS\n"unterminated\n'
+    )
+    with pytest.raises(csv.Error):
+        run(tmp_path, db, report)
+    assert (db.read_bytes(), report.read_bytes()) == original
+
+
+def test_date_shifting_preserves_all_dates_as_one_patient_offset(tmp_path, monkeypatch):
+    write_cohort(tmp_path, birth="2000-02-29", start="2018-02-28", lab_date="2018-03-01")
+    monkeypatch.setenv("CLINQUERY_HMAC_KEY", secrets.token_hex(24))
+    plain, _ = build(tmp_path)
+    shifted = tmp_path / "shifted.duckdb"
+    result = run(tmp_path, shifted, tmp_path / "shifted.json", shift=True)
+    assert result["research_count"] == 1
+
+    def patient_dates(path):
+        with duckdb.connect(str(path), read_only=True) as con:
+            return con.execute("""
+                SELECT p.Id, p.birthdate, p.adult_date, c.start, m.start, o.date, m.age_at_start
+                FROM patients p JOIN conditions c ON c.patient = p.Id
+                JOIN medications m ON m.patient = p.Id JOIN observations o ON o.patient = p.Id
+            """).fetchone()
+
+    original, moved = patient_dates(plain), patient_dates(shifted)
+    assert original[0] == moved[0]
+    assert original[-1] == moved[-1] == 18
+    offsets = {(after - before).days for before, after in zip(original[1:-1], moved[1:-1])}
+    assert len(offsets) == 1
+    assert -365 <= offsets.pop() <= 365

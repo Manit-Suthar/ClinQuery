@@ -54,3 +54,13 @@ A fresh Python 3.13 environment installed the pinned requirements and imported t
 The local audit covered seven reachable commits, the Git index, tracked files and submission documents. No prohibited artifacts, credentials, local home paths, source patient IDs or hardcoded answers were detected. The numeric match in the pipeline visualization sets an SVG coordinate. The supplied-data results come from prior verified runs. The final check used temporary synthetic inputs and left the benchmark artifacts in place.
 
 The documentation is ready for the author's final review and Git handoff. The remaining presentation task is to rehearse the dashboard walkthrough with the separately supplied dataset.
+
+## Final engineering audit
+
+The supplied benchmark returned 66 for both date modes, with 1,249 duplicate observations and zero other rejections. The new standard-library checker independently returned 66. Both API routes agreed on each database. The inclusive threshold returned 68, any-date mode returned 70, and the high-cutoff query was suppressed.
+
+The audit fixed the official threshold parity, unexpected metadata retention, unsafe profiler detail, small unit groups in the catalog, and mismatched database/report detection. It also separated the date-shift key from the exported pseudonym. Rebuild earlier artifacts before the demo and restart the service after switching runs. Git ignores the source export and local outputs.
+
+The benchmark still has five mixed-unit test codes. Metformin is the only drug with a generic name mapping. The brief’s broader normalization objectives therefore remain partial. Validating a versioned RxNorm ingredient map and the remaining units requires a separate terminology review. Suppression remains a local release control with a known differencing risk.
+
+Verification passed for 29 pytest cases, the five-check bad-input demo, the Vite build and the Chrome usability checks across four views. Chrome printed the report as one A4 page and one US Letter page. On this Mac, the benchmark CLI took 19.73 s unshifted and 19.85 s shifted. Peak resident memory was about 586 MiB and 591 MiB respectively. For 30 in-process official POST requests per mode after one warmup, median latency was 15.5 ms unshifted and 15.0 ms shifted. The corresponding p95 values were 42.1 ms and 18.3 ms.
