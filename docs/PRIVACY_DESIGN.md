@@ -21,3 +21,5 @@ Studio requires explicit enablement, a local client, a matching token and a loop
 Progression withholds a stage when a released result would reveal a difference of one to nine. This safeguard applies to stages in the same response. Separate requests, independently known totals or overlapping histories can still reveal information. The fictional Privacy Lab policies do not affect ordinary query execution.
 
 The interpreter checks complete phrases against an offline grammar. The server sends no question or dataset content to an AI provider. Receipts accept only publication-approved concepts, use the checked run ID, and carry a sanitized aggregate result. Keep server access logging disabled during local demos.
+
+The dashboard sends the producing run ID when exporting a receipt. The API refuses export if activation changed the current dataset. Later-day observation filters require an explicit medication anchor.

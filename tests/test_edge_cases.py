@@ -439,3 +439,29 @@ def test_studio_status_does_not_publish_configuration(tmp_path, monkeypatch):
         monkeypatch.setenv("CLINQUERY_STUDIO_TOKEN", secrets.token_urlsafe(16))
         assert client.get("/studio-status").json() == {"enabled": True}
         assert client.get("/pipeline/datasets").status_code == 403
+
+
+@pytest.mark.parametrize(("question", "field", "value"), [
+    ("Count patients aged 18 or older when they started metformin, with type 2 diabetes, who had HbA1c above 5.7% after their first metformin date.",
+     "min_age_at_drug", 18),
+    ("How many patients started metformin at age 40 or older?", "min_age_at_drug", 40),
+    ("Count patients with HbA1c greater than 6%.", "lab_operator", ">"),
+    ("Count patients with at least two HbA1c observations above 5.7% after starting metformin.",
+     "min_observations", 2),
+    ("Find patients with HbA1c of at least 5.7%.", "lab_operator", ">="),
+])
+def test_interpreter_preserves_guided_question_semantics(edge_client, question, field, value):
+    definition = edge_client.post("/interpret", json={"question": question}).json()["definition"]
+    assert definition[field] == value
+
+
+def test_receipt_refuses_different_run_and_temporal_filter_needs_anchor(edge_client):
+    query = {"diagnosis_code": "44054006"}
+    ran = edge_client.post("/query", json=query)
+    run_id = ran.headers["X-ClinQuery-Run"]
+    assert edge_client.post("/research/receipt", json=query,
+                            headers={"X-ClinQuery-Run": run_id}).json()["dataset_run_id"] == run_id
+    assert edge_client.post("/research/receipt", json=query,
+                            headers={"X-ClinQuery-Run": "outdated"}).status_code == 409
+    assert edge_client.post("/query", json={"lab_code": "4548-4",
+                            "require_lab_after_drug": True}).status_code == 422

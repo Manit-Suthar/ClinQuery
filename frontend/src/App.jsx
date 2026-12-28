@@ -10,7 +10,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { request } from "./api";
 import { indexLabel } from "./components/AnimatedNumber";
 import Overview from "./views/Overview";
@@ -31,14 +31,18 @@ export default function App() {
   const [saved, setSaved] = useState([]);
   const [history, setHistory] = useState([]);
   const [page, setPage] = useState(0);
+  const [visited, setVisited] = useState([0]);
+  function navigate(index) {
+    setVisited(previous => previous.includes(index) ? previous : [...previous, index]);
+    setPage(index);
+  }
   const [data, setData] = useState(null);
   const [failure, setFailure] = useState("");
   const reduced = useReducedMotion();
-  const View = sections[page][1];
 
-  const load = useCallback(async (path, body) => {
+  const load = useCallback(async (path, body, options) => {
     try {
-      return await request(path, body);
+      return await request(path, body, options);
     } catch (error) {
       if (error instanceof TypeError || error.name === "TimeoutError") {
         setFailure("offline");
@@ -108,7 +112,7 @@ export default function App() {
                 <button
                   key={label}
                   aria-current={page === index ? "page" : undefined}
-                  onClick={() => setPage(index)}
+                  onClick={() => navigate(index)}
                 >
                   <span className="mono">
                     <Icon />
@@ -128,27 +132,14 @@ export default function App() {
                 </button>
               ))}
             </nav>
-            <AnimatePresence mode="wait">
-              <motion.main
-                key={page}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: reduced ? 0 : 0.25 }}
-              >
-                <View
-                  {...data}
-                  saved={saved}
-                  setSaved={setSaved}
-                  history={history}
-                  setHistory={setHistory}
-                  activate={() => { setPage(0); connect(); }}
-                  load={load}
-                  openResearch={() => setPage(1)}
-                  openStudio={() => setPage(4)}
-                />
-              </motion.main>
-            </AnimatePresence>
+            {visited.map(index => {
+              const View = sections[index][1];
+              return <main key={index} hidden={index !== page}>
+                <View {...data} saved={saved} setSaved={setSaved} history={history} setHistory={setHistory}
+                  activate={() => { navigate(0); connect(); }} load={load}
+                  openResearch={() => navigate(1)} openStudio={() => navigate(4)}/>
+              </main>;
+            })}
           </>
         ) : failure ? (
           <main className="offline" role="alert">

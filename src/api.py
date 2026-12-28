@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Literal
 
 import duckdb
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -23,7 +23,7 @@ from .pipeline import COHORT, FIELDS, NORMALIZATIONS, REASONS
 app = FastAPI()
 app.include_router(studio_router)
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?",
-                   allow_methods=["GET", "POST"], allow_headers=["Content-Type", "X-ClinQuery-Studio-Token"])
+                   allow_methods=["GET", "POST"], allow_headers=["Content-Type", "X-ClinQuery-Studio-Token", "X-ClinQuery-Run"], expose_headers=["X-ClinQuery-Run"])
 MINIMUM = 10
 SUPPRESSED = {"status": "suppressed", "patient_count": None,
               "reason": "Count is below the minimum cohort threshold (10) to protect patient privacy."}
@@ -124,6 +124,8 @@ class Filters(BaseModel):
             raise ValueError("Choose a single diagnosis or a list.")
         if len(set(self.diagnosis_codes)) != len(self.diagnosis_codes):
             raise ValueError("Duplicate diagnosis codes.")
+        if self.require_lab_after_drug and not (self.drug_code or self.drug_name):
+            raise ValueError("Choose a medication to anchor later observations.")
         if self.max_days_after_drug is not None and not self.require_lab_after_drug:
             raise ValueError("A time window requires a later lab date.")
         if self.min_observations > 1 and self.lab_code is None:
@@ -132,9 +134,12 @@ class Filters(BaseModel):
 
 
 @app.post("/query")
-def query(filters: Filters):
+def query(filters: Filters, response: Response):
     with connect() as db:
-        return count_cohort(db, filters)
+        run_id, = db.execute("SELECT run_id FROM build_metadata").fetchall()[0]
+        result = count_cohort(db, filters)
+    response.headers["X-ClinQuery-Run"] = run_id
+    return result
 
 
 def compare_measurement(raw, operator, threshold):
@@ -300,6 +305,7 @@ def catalog(search: str = ""):
     # Labels come from reviewed terminology rather than uploaded descriptions.
     labels = {"44054006": "Type 2 diabetes mellitus", "15777000": "Prediabetes",
               "4548-4": "Hemoglobin A1c", "10834-0": "Calculated globulin"}
+    aliases = {"4548-4": ["HbA1c", "A1c", "glycated hemoglobin"]}
     published = codes()
     result = []
     for field, system in [("diagnosis_codes", "SNOMED CT"), ("drug_codes", "RxNorm"),
@@ -308,9 +314,11 @@ def catalog(search: str = ""):
             code = entry["code"]
             record = REGISTRY["products"].get(code, {}) if field == "drug_codes" else {}
             label = record.get("product") or labels.get(code) or code
-            if search.casefold() in f"{code} {label} {' '.join(record.get('ingredients', []))}".casefold():
+            synonyms = aliases.get(code, [])
+            searchable = " ".join([code, label, *synonyms, *record.get("ingredients", [])])
+            if search.casefold() in searchable.casefold():
                 result.append({**entry, "system": system, "label": label,
-                               "ingredients": record.get("ingredients", []),
+                               "ingredients": record.get("ingredients", []), "aliases": synonyms,
                                "normalization": record.get("status", "validated code")})
     return {"concepts": result}
 
@@ -338,10 +346,12 @@ def interpret_question(body: InterpretationRequest):
 
 
 @app.post("/research/receipt")
-def receipt(filters: Filters):
+def receipt(filters: Filters, x_clinquery_run: str | None = Header(default=None)):
     db_path, report_path = artifact_pair()
     with connect(db_path) as db:
         run_id, shifted = db.execute("SELECT run_id, dates_shifted FROM build_metadata").fetchone()
+        if x_clinquery_run is not None and run_id != x_clinquery_run:
+            raise HTTPException(409, "The active dataset changed. Run the study again before exporting.")
         try:
             report = json.loads(report_path.read_text())
             if (report["run_id"], report["dates_shifted"]) != (run_id, shifted):

@@ -63,10 +63,10 @@ export default function Differencing({ demo }) {
           onClick={()=>setMode(option)}>{label}</button>)}
       </div>
       {mode === "bucket" && <div className="translation">
-        <p>Query A and Query B each release a range from 10 to 19. Subtracting two ranges gives no exact difference here. The researcher also loses both exact totals. Repeated releases near bucket boundaries can still leak information.</p>
+        <p>Rounding to the nearest five displays 10 for Query A and 10 for Query B. The displayed difference is zero. Both exact totals are withheld in this fictional policy. Repeated releases near bucket boundaries can still leak information.</p>
       </div>}
       {mode === "overlap" && <div className="translation">
-        <p>After Query A, the fictional controller withholds Query B because its overlap leaves a group below ten. This blocks this subtraction but denies a potentially useful result. A real deployment would need reliable query histories and controls across sessions and researchers.</p>
+        <p>After Query A, the experimental overlap controller withholds Query B because its overlap leaves a group below ten. This blocks this subtraction but denies a potentially useful result. A real deployment would need reliable query histories and controls across sessions and researchers.</p>
       </div>}
       {mode === "minimum" && <>
       <div className="steps">

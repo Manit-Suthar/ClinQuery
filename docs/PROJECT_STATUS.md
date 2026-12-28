@@ -88,3 +88,7 @@ An external interpretation provider remains deferred. Eight RxNorm product codes
 ### Local Studio startup
 
 The dashboard now links directly to Studio from Overview. Studio shows whether the server is configured, explains the one-command startup and presents validation and activation side by side. The launcher creates a private local token and starts FastAPI on loopback. The default-port dashboard and benchmark build were checked in Chrome.
+
+### Acceptance and UI sprint
+
+The QA sprint added guided studies and Studio lineage, persistent tab state, reviewed text examples and category-aware catalog search. Query receipts now reject a mismatched producing run. Explicit medication anchors are required for later-day timing. Chrome verified both benchmark modes at 66 and restored the normal dataset, including alternate and malformed fixture checks. The main browser retest passed 64 groups and pytest passed 49 cases. See the QA report, demo guide and manual guide.

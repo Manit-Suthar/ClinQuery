@@ -48,7 +48,11 @@ export default function Overview({ stats, research, openResearch, openStudio }) 
   ];
   return (
     <>
-      <div className="hero">
+      <header className="study-intro">
+        <div><h1>From source records to research</h1><p>Follow four clinical tables through validation, normalization and privacy controls.</p></div>
+        <button className="action" onClick={openStudio}>Open Pipeline Studio</button>
+      </header>
+      <div className="hero benchmark-band">
         <div className="finding">
           {research.status === "suppressed" ? (
             <div className="alert">
@@ -61,7 +65,7 @@ export default function Overview({ stats, research, openResearch, openStudio }) 
                 <AnimatedNumber value={research.patient_count} />
               </div>
               <div>
-                <h1>Qualifying patients</h1>
+                <h2>Benchmark cohort</h2>
                 <button className="link" onClick={openResearch}>
                   View research cohort <ArrowRight />
                 </button>
@@ -77,10 +81,6 @@ export default function Overview({ stats, research, openResearch, openStudio }) 
             </div>
           ))}
         </dl>
-      </div>
-      <div className="between studio-entry">
-        <div><h2>Build a research dataset</h2><p>Validate, process and activate local clinical files.</p></div>
-        <button className="action" onClick={openStudio}>Open Pipeline Studio</button>
       </div>
       <Pipeline tables={stats.tables} />
       <section className="ledger">

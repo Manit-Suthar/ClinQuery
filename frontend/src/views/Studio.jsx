@@ -56,9 +56,15 @@ export default function Studio({ activate }) {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [job, token]);
 
-  return <section className="guide studio">
-    <h2>Pipeline Studio</h2>
-    <p>Validate four source files, build a private candidate and activate it for research.</p>
+  const stages = ["validating", "patients", "conditions", "medications", "observations", "finalizing"];
+  const current = stages.indexOf(job?.stage);
+  return <section className="studio">
+    <header className="study-intro"><div><h1>Pipeline Studio</h1>
+    <p>Validate four source files, build a private candidate and activate it for research.</p></div></header>
+    <ol className="stage-ledger" aria-label="Pipeline stages">
+      {stages.map((stage,index)=><li key={stage} aria-current={current===index ? "step" : undefined}
+        data-complete={job?.state==="ready" || current>index}>{stage}</li>)}
+    </ol>
     {enabled !== true ? <div className="studio-step">
       {enabled === null ? <p role="status">Checking local Studio…</p> : <>
         <h3>Start the Studio-enabled API</h3>
@@ -81,10 +87,10 @@ export default function Studio({ activate }) {
         if (!result.datasets.length) setError("No approved folders contain all four inputs.");
       })}>Find approved folders</button>
     {!!datasets.length && <>
-      <label>Approved folder<select value={dataset} onChange={e => {setDataset(e.target.value);setValidated(false);}}>
+      <label>Approved folder<select disabled={busy || job?.state === "running"} value={dataset} onChange={e => {setDataset(e.target.value);setValidated(false);}}>
         {datasets.map((id, i) => <option key={id} value={id}>{id === "root" ? "Configured root" : "Approved folder " + (i + 1)}</option>)}
       </select></label>
-      <label className="studio-checkbox"><input type="checkbox" checked={shift} onChange={e => setShift(e.target.checked)}/> Shift dates per patient</label>
+      <label className="studio-checkbox"><input type="checkbox" disabled={busy || job?.state === "running"} checked={shift} onChange={e => setShift(e.target.checked)}/> Shift dates per patient</label>
       <button type="button" disabled={busy || job?.state === "running"} onClick={() => execute(async () => {
         setValidated(false);
         await studioRequest("/validate", token, {dataset,shift_dates:shift});
@@ -92,7 +98,10 @@ export default function Studio({ activate }) {
       })}>Validate headers</button>
       {validated && <p role="status">All four required headers passed.</p>}
       <button className="action" disabled={busy || job?.state === "running"}
-        onClick={() => execute(async () => setJob(await studioRequest("/runs", token, {dataset, shift_dates:shift})))}>
+        onClick={() => execute(async () => {
+          setJob(null);
+          setJob(await studioRequest("/runs", token, {dataset, shift_dates:shift}));
+        })}>
         Build candidate
       </button>
     </>}
@@ -103,7 +112,7 @@ export default function Studio({ activate }) {
     <h3>2. Review and activate</h3>
     {!job && <p>Processing progress and validation results will appear here.</p>}
     {job && <div className="translation" aria-live="polite">
-      <strong>{job.state} · {job.stage}</strong><p>{job.rows.toLocaleString()} rows processed in this stage · {job.elapsed_seconds}s elapsed</p>
+      <strong>{job.state === "ready" ? "Validated candidate" : job.state+" · "+job.stage}</strong><p>{job.rows.toLocaleString()} rows processed in this stage · {job.elapsed_seconds}s elapsed</p>
       {job.error && <p className="alert">{job.error}</p>}
       {job.state === "ready" && <>
         <details><summary>Review normalization and rejections</summary>

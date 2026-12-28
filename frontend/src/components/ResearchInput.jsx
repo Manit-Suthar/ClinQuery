@@ -1,5 +1,11 @@
 import { useState } from "react";
 
+const examples = [
+  ["Diagnosis", "How many patients have type 2 diabetes?"],
+  ["Medication and age", "How many patients started metformin at age 40 or older?"],
+  ["Lab within 90 days", "Count patients who had HbA1c above 6% within 90 days after starting metformin."],
+];
+
 export default function ResearchInput({load, apply, busy}) {
   const [question, setQuestion] = useState("");
   const [review, setReview] = useState(null);
@@ -14,8 +20,11 @@ export default function ResearchInput({load, apply, busy}) {
   }
   return <details className="guide">
     <summary>Interpret a research question</summary>
+    <p>Use an example, then review the definition before running it.</p>
+    <div className="examples">{examples.map(([label, text]) => <button key={label} type="button"
+      disabled={pending} onClick={() => {setQuestion(text);setReview(null);}}>{label}</button>)}</div>
     <form onSubmit={interpret}>
-      <label>Research question<input required maxLength={400} value={question} onChange={e => {
+      <label>Research question<input disabled={pending} required maxLength={400} value={question} onChange={e => {
         setQuestion(e.target.value);
         setReview(null);
       }} placeholder="How many patients have type 2 diabetes?"/></label>

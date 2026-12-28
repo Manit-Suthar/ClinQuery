@@ -155,8 +155,8 @@ export default function Console({
     setError("");
     setEntry(null);
     const body = parameters(values);
-    function log(response) {
-      const record = { body, response, label };
+    function log(response, runId) {
+      const record = { body, response, label, runId };
       setEntry(record);
       setHistory((previous) => [record, ...previous].slice(0, 5));
     }
@@ -165,14 +165,18 @@ export default function Console({
         setError("Choose both an operator and a lab value for a comparison.");
         return;
       }
+      if (body.require_lab_after_drug && !(body.drug_code || body.drug_name)) {
+        setError("Select a medication before using later-day timing.");
+        return;
+      }
       const data = await load("/query", body);
       if (data.status === "suppressed") {
-        log({ status: "suppressed", patient_count: null, reason: data.reason });
+        log({ status: "suppressed", patient_count: null, reason: data.reason }, data.runId);
       } else if (
         Number.isInteger(data.patient_count) &&
         data.patient_count >= 10
       ) {
-        log({ patient_count: data.patient_count, lab_unit: data.lab_unit });
+        log({ patient_count: data.patient_count, lab_unit: data.lab_unit }, data.runId);
       } else {
         setError("The API did not return a releasable count.");
       }
@@ -197,7 +201,9 @@ export default function Console({
   async function downloadReceipt() {
     setReceiptError("");
     try {
-      const receipt=await load("/research/receipt",entry.body);
+      const receipt=await load("/research/receipt", entry.body, {
+        headers: {"X-ClinQuery-Run": entry.runId},
+      });
       const url=URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:"application/json"}));
       const link=document.createElement("a");
       link.href=url;
@@ -223,6 +229,10 @@ export default function Console({
 
   return (
     <>
+      <header className="study-intro">
+        <div><h1>Build a research cohort</h1><p>Start with a verified study, describe a question, or select your own criteria.</p></div>
+        <button className="action" disabled={busy} onClick={()=>{setForm({});setEntry(null);setError("");}}>Clear filters</button>
+      </header>
       <ResearchInput busy={busy} load={load} apply={definition=>{
         setForm(definition); setEntry(null); setError("");
       }}/>
@@ -261,10 +271,13 @@ export default function Console({
           }}
         >
           <fieldset disabled={busy}>
-            <h2>
-              <SlidersHorizontal />
-              Query parameters
-            </h2>
+            <div className="between builder-heading">
+              <h2><SlidersHorizontal /> Study criteria</h2>
+            <button className="action">
+              <Play />
+              {busy ? "Running…" : "Run query"}
+            </button>
+            </div>
             <div className="fields">
               {select(
                 "Diagnosis code",
@@ -293,31 +306,19 @@ export default function Console({
                 <input
                   type="number"
                   step="any"
-                  placeholder="Any"
+                  placeholder="e.g. 5.7"
                   disabled={!form.lab_code}
                   value={form.lab_value ?? ""}
                   onChange={(e) => change("lab_value", e.target.value)}
                 />
               </label>
-              <label>Diagnosis codes (advanced)<input value={form.diagnosis_codes?.join(",") || ""}
-                onChange={e=>{setForm({...form,diagnosis_code:undefined,diagnosis_codes:e.target.value.split(",")});setEntry(null);}}/></label>
-              {select("Diagnosis matching","diagnosis_mode",["any","all"],!form.diagnosis_codes?.length)}
-              <label>Drug product code<input value={form.drug_code || ""} onChange={e=>{
-                setForm({...form,drug_code:e.target.value || undefined,drug_name:undefined});setEntry(null);
-              }}/></label>
-              <label>Maximum days after first drug<input type="number" min="1" max="36500"
-                disabled={!form.require_lab_after_drug} value={form.max_days_after_drug ?? ""}
-                onChange={e=>change("max_days_after_drug", e.target.value ? Number(e.target.value) : undefined)}/></label>
-              <label>Minimum observations<input type="number" min="1" max="1000"
-                disabled={!form.lab_code} value={form.min_observations ?? ""}
-                onChange={e=>change("min_observations", e.target.value ? Number(e.target.value) : undefined)}/></label>
               <Threshold query={query} change={(v) => change("lab_value", v)} />
               <label>
                 Minimum age at drug
                 <input
                   type="number"
                   min="0"
-                  placeholder="Any"
+                  placeholder="e.g. 18"
                   value={form.min_age_at_drug ?? ""}
                   onChange={(e) => change("min_age_at_drug", e.target.value)}
                 />
@@ -340,10 +341,24 @@ export default function Console({
               </button>
             </div>
 
-            <button className="action">
-              <Play />
-              {busy ? "Running…" : "Run query"}
-            </button>
+            <details className="advanced-filters">
+              <summary>Advanced filters</summary>
+              <p>Combine diagnoses, choose a product, or narrow timing and observation counts.</p>
+              <div className="fields">
+              <label>Diagnosis codes (advanced)<input value={form.diagnosis_codes?.join(",") || ""}
+                onChange={e=>{setForm({...form,diagnosis_code:undefined,diagnosis_codes:e.target.value.split(",")});setEntry(null);}}/></label>
+              {select("Diagnosis matching","diagnosis_mode",["any","all"],!form.diagnosis_codes?.length)}
+              <label>Drug product code<input value={form.drug_code || ""} onChange={e=>{
+                setForm({...form,drug_code:e.target.value || undefined,drug_name:undefined});setEntry(null);
+              }}/></label>
+              <label>Maximum days after first drug<input type="number" min="1" max="36500" placeholder="e.g. 90 days"
+                disabled={!form.require_lab_after_drug} value={form.max_days_after_drug ?? ""}
+                onChange={e=>change("max_days_after_drug", e.target.value ? Number(e.target.value) : undefined)}/></label>
+              <label>Minimum observations<input type="number" min="1" max="1000" placeholder="1 by default"
+                disabled={!form.lab_code} value={form.min_observations ?? ""}
+                onChange={e=>change("min_observations", e.target.value ? Number(e.target.value) : undefined)}/></label>
+              </div>
+            </details>
           </fieldset>
           <details className="preview">
             <summary className="mono">Logical query preview</summary>
@@ -359,7 +374,10 @@ export default function Console({
           error={error}
         />
       </div>
-      {entry && !entry.response.detail && <button className="action" onClick={downloadReceipt}>Recompute and download receipt</button>}
+      {entry && !entry.response.detail && <section className="receipt-strip">
+        <div><h3>Research receipt</h3><p>Keep the criteria, dataset version and releasable result together.</p></div>
+        <button className="action" onClick={downloadReceipt}>Recompute and download receipt</button>
+      </section>}
       {entry?.response.patient_count >= 10 && <>
         <button className="action" onClick={showProgression}>Show cohort progression</button>
         {progression?.reviewed === entry && <div className="translation">

@@ -58,7 +58,7 @@ function Audit({ report }) {
           {report.pii_leak_detected === false ? (
             <>
               <EyeOff />
-              Zero PII leak
+              No identifiers found in this synthetic audit
             </>
           ) : (
             <span className="alert">Check privacy results</span>
@@ -93,6 +93,8 @@ export default function Privacy({ load }) {
   }
   return (
     <>
+      <header className="study-intro"><div><h1>Privacy Lab</h1>
+      <p>Live queries suppress small cohorts. The verification suite uses synthetic inputs. The attack simulator compares fictional policies.</p></div></header>
       <Transform />
       <section className="verification">
         <div className="between">
