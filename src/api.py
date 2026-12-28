@@ -491,7 +491,7 @@ def interpret_question(body: InterpretationRequest):
     if body.mode == "ai":
         return _run_ai_interpretation(body.question, body.external_opt_in)
 
-    from .interpret import interpret
+    from .interpret import guidance, interpret
 
     parameters = interpret(body.question)
     if parameters is not None:
@@ -502,10 +502,10 @@ def interpret_question(body: InterpretationRequest):
         else:
             return {"status": "review", "method": "offline", "definition": validated,
                     "requires_review": True, "auto_executed": False,
-                    "message": "Review the structured filters before running the query."}
+                    "message": guidance(body.question, True)}
     return {"status": "clarify", "method": "offline", "definition": None,
             "requires_review": True, "auto_executed": False,
-            "message": "Use an explicit diagnosis such as type 2 diabetes or prediabetes, metformin, and a numeric HbA1c percent threshold. Unsupported text was discarded."}
+            "message": guidance(body.question, False)}
 
 
 def _active_run_id() -> str:

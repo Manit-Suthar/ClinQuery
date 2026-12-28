@@ -85,6 +85,22 @@ export default function Overview({ stats, go, load }) {
           ? stats.duration_seconds + " seconds to process"
           : "Duration unavailable for this earlier run"}
       </p>
+      <div className="actions jump">
+        <button
+          className="secondary"
+          onClick={() => document.getElementById("cleaning").scrollIntoView()}
+        >
+          Data cleaning report ↓
+        </button>
+        <button
+          className="secondary"
+          onClick={() =>
+            document.getElementById("intelligence").scrollIntoView()
+          }
+        >
+          Clinical Data Quality Intelligence ↓
+        </button>
+      </div>
       <div className="totals">
         {[
           ["Patients", number(stats.tables.patients.accepted_rows)],
@@ -138,7 +154,7 @@ export default function Overview({ stats, go, load }) {
         <summary>Explore record flow</summary>
         <Pipeline tables={stats.tables} />
       </details>
-      <section className="ledger">
+      <section className="ledger" id="cleaning">
         <div className="between">
           <h2>
             <ListChecks />
@@ -180,7 +196,9 @@ export default function Overview({ stats, go, load }) {
         lack verified equivalence and indexed clearance differs from absolute
         clearance.
       </p>
-      <ClinicalIntelligence load={load} version={stats.run_id} />
+      <div id="intelligence">
+        <ClinicalIntelligence load={load} version={stats.run_id} />
+      </div>
       <section className="guide">
         <div className="between">
           <h2>

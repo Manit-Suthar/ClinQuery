@@ -112,18 +112,33 @@ export default function Privacy({ load }) {
         <div>
           <h1>Privacy &amp; Safety</h1>
           <p>
-            Clinical histories can identify people. ClinQuery removes names and
-            addresses and replaces identifiers with stable codes within each
-            dataset. Researchers see group counts only. Groups below ten are
-            hidden to reduce identification risk.
+            Test safeguards on fictional records and see where small groups can
+            still be identified.
           </p>
         </div>
       </header>
-      <p>
-        Optional date protection moves each patient’s dates together. Patterns
-        can still reveal identities. These protections do not guarantee
-        anonymity.
-      </p>
+      <ol className="pathway">
+        <li>
+          <span>01</span>
+          <b>Remove identifiers</b>
+          <p>Exclude names and addresses.</p>
+        </li>
+        <li>
+          <span>02</span>
+          <b>Link records</b>
+          <p>Use stable replacement IDs.</p>
+        </li>
+        <li>
+          <span>03</span>
+          <b>Protect dates</b>
+          <p>Optionally move each patient’s dates together.</p>
+        </li>
+        <li>
+          <span>04</span>
+          <b>Limit results</b>
+          <p>Only show groups of ten or more.</p>
+        </li>
+      </ol>
       <details className="guide">
         <summary>How identifiers are replaced</summary>
         <Transform />
@@ -133,10 +148,11 @@ export default function Privacy({ load }) {
           <div>
             <h2>
               <ShieldCheck />
-              Safety checks
+              Five safety checks
             </h2>
             <p>
-              Test invalid records and a small-cohort query on synthetic data.
+              Test four invalid records and one small group. The active dataset
+              stays unchanged.
             </p>
           </div>
           <button className="action" disabled={busy} onClick={verify}>
@@ -152,9 +168,9 @@ export default function Privacy({ load }) {
         {report && <Audit report={report} />}
       </section>
       <p>
-        Two permitted counts can expose a single person by subtraction. Explore
-        this fictional example. The live service does not track every
-        overlapping query.
+        These protections cannot guarantee anonymity. Two permitted counts can
+        expose a single person by subtraction. Explore this fictional example.
+        The live service does not track every overlapping query.
       </p>
       {demo && <Differencing demo={demo} />}
     </>

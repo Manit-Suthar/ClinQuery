@@ -115,6 +115,13 @@ export default function Console({
   const units = unitsFor(form.lab_code);
   const query = parameters(form);
 
+  function resetResult() {
+    setEntry(null);
+    setError("");
+    setReceiptError("");
+    setProgression(null);
+  }
+
   async function showProgression() {
     const reviewed = entry;
     try {
@@ -237,25 +244,38 @@ export default function Console({
             counting patients.
           </p>
         </div>
+        <div className="actions">
+          <button
+            className="secondary"
+            aria-pressed={!manual}
+            disabled={busy}
+            onClick={() => {
+              if (manual) resetResult();
+              setManual(false);
+            }}
+          >
+            Ask a question
+          </button>
+          <button
+            className="secondary"
+            aria-pressed={manual}
+            disabled={busy}
+            onClick={() => {
+              if (!manual) resetResult();
+              setManual(true);
+            }}
+          >
+            Build a question manually
+          </button>
+        </div>
       </header>
-      <div className="actions">
-        <button
-          className="secondary"
-          aria-pressed={!manual}
-          onClick={() => setManual(false)}
-        >
-          Ask a question
-        </button>
-        <button
-          className="secondary"
-          aria-pressed={manual}
-          onClick={() => setManual(true)}
-        >
-          Build a question manually
-        </button>
-      </div>
       <div hidden={manual}>
         <ResearchInput
+          stats={stats}
+          run={run}
+          entry={entry}
+          error={error}
+          reset={resetResult}
           busy={busy}
           load={load}
           apply={(definition) => {
@@ -564,7 +584,12 @@ export default function Console({
             </>
           )}
           {entry && receiptError && <p role="alert">{receiptError}</p>}
-          <QueryLog history={history} clear={() => setHistory([])} />
+          {history.length > 0 && (
+            <details>
+              <summary>Session query comparison</summary>
+              <QueryLog history={history} clear={() => setHistory([])} />
+            </details>
+          )}
         </>
       )}
     </>

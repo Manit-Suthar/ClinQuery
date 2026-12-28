@@ -166,119 +166,152 @@ export default function Studio({
         <Unlock setToken={setToken} />
       ) : (
         <>
-          <fieldset disabled={busy} className="import">
-            <h2>1. Select a dataset</h2>
-            <p>
-              {options.sample
-                ? "Sample dataset available"
-                : "Sample dataset unavailable"}
-            </p>
-            <div className="actions">
-              {[...options.datasets, "upload"].map((id, i) => (
-                <button
-                  className="secondary"
-                  key={id}
-                  aria-pressed={source === id}
-                  onClick={() => {
-                    reset();
-                    confirm(false);
-                    setSource(id);
-                  }}
-                >
-                  {id === "upload"
-                    ? "Select four CSV files"
-                    : id === "root" && options.sample
-                      ? "Supplied sample dataset"
-                      : "Approved folder " + (i + 1)}
-                </button>
-              ))}
-            </div>
-            {upload && (
-              <>
-                <label>
-                  Choose CSV files
-                  <input
-                    type="file"
-                    multiple
-                    accept=".csv"
-                    onChange={(e) => {
+          <div className="import-layout">
+            <fieldset disabled={busy} className="import">
+              <h2>1. Select a dataset</h2>
+              <p>
+                {options.sample
+                  ? "Sample dataset available"
+                  : "Sample dataset unavailable"}
+              </p>
+              <div className="actions">
+                {[...options.datasets, "upload"].map((id, i) => (
+                  <button
+                    className="secondary"
+                    key={id}
+                    aria-pressed={source === id}
+                    onClick={() => {
                       reset();
                       confirm(false);
-                      setFiles([...e.target.files]);
+                      setSource(id);
                     }}
-                  />
-                </label>
-                <p>
-                  Up to {options.limits.file / 2 ** 20} MiB each and{" "}
-                  {options.limits.total / 2 ** 20} MiB combined.
-                </p>
-                {issues && <p role="alert">{issues}</p>}
-              </>
-            )}
-            <ul className="files">
-              {names.map((name, i) => (
-                <li key={name}>
-                  <b>{name}</b>
-                  <span>
-                    {upload
-                      ? ordered[i]
-                        ? ordered[i].size.toLocaleString() + " bytes"
-                        : "Missing"
-                      : "Available"}
-                  </span>
-                  <span>
-                    {valid
-                      ? "Headers verified"
-                      : options.columns[name].join(", ")}
-                  </span>
+                  >
+                    {id === "upload"
+                      ? "Select four CSV files"
+                      : id === "root" && options.sample
+                        ? "Supplied sample dataset"
+                        : "Approved folder " + (i + 1)}
+                  </button>
+                ))}
+              </div>
+              {upload && (
+                <>
+                  <label>
+                    Choose CSV files
+                    <input
+                      type="file"
+                      multiple
+                      accept=".csv"
+                      onChange={(e) => {
+                        reset();
+                        confirm(false);
+                        setFiles([...e.target.files]);
+                      }}
+                    />
+                  </label>
+                  <p>
+                    Up to {options.limits.file / 2 ** 20} MiB each and{" "}
+                    {options.limits.total / 2 ** 20} MiB combined.
+                  </p>
+                  {issues && <p role="alert">{issues}</p>}
+                </>
+              )}
+              <ul className="files">
+                {names.map((name, i) => (
+                  <li key={name}>
+                    <b>{name}</b>
+                    <span>
+                      {upload
+                        ? ordered[i]
+                          ? ordered[i].size.toLocaleString() + " bytes"
+                          : "Missing"
+                        : "Available"}
+                    </span>
+                    <span>
+                      {valid
+                        ? "Headers verified"
+                        : options.columns[name].join(", ")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  onChange={(e) => {
+                    reset();
+                    confirm(e.target.checked);
+                  }}
+                />
+                I confirm these records are synthetic.
+              </label>
+              <button
+                className="action"
+                disabled={
+                  !source || !confirmed || valid || Boolean(upload && issues)
+                }
+                onClick={() => perform(check)}
+              >
+                {valid ? "Files validated" : "Validate files"}
+              </button>
+              {valid && (
+                <section>
+                  <h2>2. Choose privacy settings</h2>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={shift}
+                      onChange={(e) => {
+                        setShift(e.target.checked);
+                        setJob(null);
+                      }}
+                    />
+                    Protect patient dates
+                  </label>
+                  <p>
+                    Moves each patient’s dates together and preserves the time
+                    between events. Changing this setting requires processing
+                    again.
+                  </p>
+                  <button className="action" onClick={() => perform(process)}>
+                    Process dataset
+                  </button>
+                </section>
+              )}
+            </fieldset>
+            <aside className="import-progress">
+              <h2>Import progress</h2>
+              <ol className="sequence">
+                <li aria-current={!valid ? "step" : undefined}>
+                  {valid
+                    ? "File headers verified"
+                    : "Select and validate all four files"}
                 </li>
-              ))}
-            </ul>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                onChange={(e) => {
-                  reset();
-                  confirm(e.target.checked);
-                }}
-              />
-              I confirm these records are synthetic.
-            </label>
-            <button
-              className="action"
-              disabled={
-                !source || !confirmed || valid || Boolean(upload && issues)
-              }
-              onClick={() => perform(check)}
-            >
-              {valid ? "Files validated" : "Validate files"}
-            </button>
-            {valid && (
-              <section>
-                <h2>2. Choose privacy settings</h2>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={shift}
-                    onChange={(e) => {
-                      setShift(e.target.checked);
-                      setJob(null);
-                    }}
-                  />
-                  Protect patient dates
-                </label>
-                <p>
-                  Moves each patient’s dates together and preserves the time
-                  between events. Changing this setting requires processing
-                  again.
-                </p>
-                <button className="action" onClick={() => perform(process)}>
-                  Process dataset
-                </button>
-              </section>
-            )}
-          </fieldset>
+                <li aria-current={valid && !job ? "step" : undefined}>
+                  {valid
+                    ? "Date protection " + (shift ? "on" : "off")
+                    : "Choose date protection after validation"}
+                </li>
+                <li
+                  aria-current={job?.state === "running" ? "step" : undefined}
+                >
+                  {job?.state === "ready"
+                    ? "Processing complete"
+                    : job?.state === "failed"
+                      ? "Processing failed"
+                      : "Process records and check references"}
+                </li>
+                <li aria-current={job?.state === "ready" ? "step" : undefined}>
+                  Review results and activate
+                </li>
+              </ol>
+              <p>
+                Protecting dates moves each patient’s events together. Reprocess
+                to change this choice.
+              </p>
+            </aside>
+          </div>
           {busy && (
             <p className="notice" role="status">
               {job?.state === "running"

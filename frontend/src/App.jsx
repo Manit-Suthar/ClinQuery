@@ -1,3 +1,4 @@
+import Pipeline from "./components/Pipeline";
 import {
   Activity,
   Home as House,
@@ -25,7 +26,21 @@ const pages = [
   ["Privacy & Safety", Privacy, ShieldCheck],
 ];
 
+const sources = [
+  ["patients", "Patient history"],
+  ["conditions", "Diagnoses"],
+  ["medications", "Prescriptions"],
+  ["observations", "Measurements"],
+];
+
 function Home({ stats, go, options, enabled }) {
+  const active = stats?.tables;
+  const actions = [
+    [2, "Review cleaning and unusual measurements", ListChecks],
+    [3, "Run the Dumroo benchmark", Target],
+    [4, "Ask a research question", Search],
+    [5, "Run safety tests and explore privacy", ShieldCheck],
+  ];
   return (
     <>
       <div className="welcome">
@@ -33,85 +48,108 @@ function Home({ stats, go, options, enabled }) {
           <div className="eyebrow">
             <ShieldCheck /> Synthetic data only
           </div>
-          <h1>Turn clinical records into private research insights.</h1>
+          <h1>Clinical research without exposing patient records</h1>
           <p>
-            ClinQuery helps researchers clean linked patient, diagnosis,
-            medication and lab records. It removes identifying details and
-            answers questions with group counts. Results below ten patients stay
-            hidden.
+            Connect four CSV files, check data quality and count unique
+            patients. ClinQuery removes direct identifiers and hides groups
+            smaller than ten.
           </p>
           <div className="actions">
-            <button className="action" onClick={() => go(1)}>
-              {stats ? "Import another dataset" : "Import clinical data"}{" "}
-              <ArrowRight />
-            </button>
-            {options?.sample && (
-              <button className="secondary" onClick={() => go(1, "root")}>
-                Explore the supplied sample dataset
+            {stats && (
+              <button className="action" onClick={() => go(4)}>
+                Continue researching <ArrowRight />
               </button>
             )}
+            <button
+              className={stats ? "secondary" : "action"}
+              onClick={() => go(1)}
+            >
+              {stats ? "Import another dataset" : "Import clinical data"}
+            </button>
           </div>
-        </div>
-        <aside className="dataset">
-          <h2>{stats ? "Processed dataset active" : "Get started"}</h2>
-          {stats ? (
-            <>
-              <p>
-                {stats.tables
-                  ? stats.tables.patients.accepted_rows.toLocaleString() +
-                    " patients · Date protection " +
-                    (stats.dates_shifted ? "on" : "off")
-                  : "Results hidden for privacy"}
-              </p>
-              <button className="action" onClick={() => go(4)}>
-                Continue researching
-              </button>
-              <button className="secondary" onClick={() => go(2)}>
-                View dataset summary
-              </button>
-            </>
+          {options?.sample ? (
+            <button className="sample-link" onClick={() => go(1, "root")}>
+              <FolderInput /> Explore the supplied sample dataset
+            </button>
           ) : (
             <p>
               {enabled
-                ? "Select four CSV files or an approved folder, validate the files and choose whether to protect dates."
-                : "No verified dataset is available. Ask the host to provision the matching database and report."}
+                ? "Check local access and file availability in Import Data."
+                : "Local imports are disabled on this service."}
             </p>
           )}
+        </div>
+        <aside className="source-summary">
+          <div className="between">
+            <h2>{stats ? "Processed dataset active" : "Required files"}</h2>
+            {active && <span>Version {stats.run_id.slice(0, 8)}</span>}
+          </div>
           <p>
-            {options
-              ? options.sample
-                ? "Sample dataset available"
-                : "Sample dataset unavailable"
-              : enabled
-                ? "Open Import Data to check local access."
-                : "Local import is disabled."}
+            {active
+              ? "Accepted records by source"
+              : stats
+                ? "Results hidden for privacy"
+                : "Use one synthetic export with these four files."}
           </p>
+          <dl>
+            {sources.map(([key, name]) => (
+              <div key={key}>
+                <dt>{key}.csv</dt>
+                <dd>
+                  {active ? active[key].accepted_rows.toLocaleString() : name}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="between">
+            {active ? (
+              <span>Date protection {stats.dates_shifted ? "on" : "off"}</span>
+            ) : (
+              <span>
+                {options?.sample
+                  ? "Sample dataset available"
+                  : options
+                    ? "Sample dataset unavailable"
+                    : "No public preview"}
+              </span>
+            )}
+            {active && (
+              <button onClick={() => go(2)}>
+                View dataset summary <ArrowRight />
+              </button>
+            )}
+          </div>
         </aside>
       </div>
-      <section className="home-steps">
-        {[
-          [
-            "Import four CSVs",
-            "Use fictional data only. Never upload real patient records.",
-            1,
-          ],
-          [
-            "Check data quality",
-            "Review rejected rows and unusual measurements before studying a group.",
-            2,
-          ],
-          [
-            "Run the challenge",
-            "Find adults with type 2 diabetes and a later high HbA1c test after metformin.",
-            3,
-          ],
-        ].map(([label, detail, index]) => (
-          <div key={label}>
-            <span>0{index}</span>
-            <h3>{label}</h3>
-            <p>{detail}</p>
+      <section className="workflow">
+        {active ? (
+          <Pipeline tables={active} />
+        ) : (
+          <div>
+            <h2>Prepare your first dataset</h2>
+            <ol className="sequence">
+              <li>
+                Choose the supplied sample or select all four synthetic files
+                together.
+              </li>
+              <li>Validate headers, then decide whether to protect dates.</li>
+              <li>
+                Process the files and review rejections before activating the
+                dataset.
+              </li>
+            </ol>
           </div>
-        ))}
+        )}
+        <div className="shortcuts">
+          <h2>Research tools</h2>
+          {actions.map(([i, label, Icon]) => (
+            <button key={i} onClick={() => go(i)}>
+              <Icon />
+              {label}
+              <ArrowRight />
+            </button>
+          ))}
+        </div>
       </section>
     </>
   );
@@ -243,8 +281,8 @@ export default function App() {
                     <div>
                       <h1>{pages[i][0]}</h1>
                       <p>
-                        Process and select a dataset to begin. The database and
-                        report must match.
+                        Choose the supplied sample or four synthetic files.
+                        Validate, process and select the dataset to begin.
                       </p>
                     </div>
                     <button className="action" onClick={() => go(1)}>

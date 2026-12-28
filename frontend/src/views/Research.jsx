@@ -1,5 +1,6 @@
 import {
   Filter,
+  Target,
   CheckCircle2,
   XCircle,
   ArrowLeft,
@@ -77,42 +78,84 @@ export default function Research({ stats, load, comparison }) {
           </p>
         </div>
       </header>
-      <blockquote>
-        How many patients aged 18 or over when they started metformin, with type
-        2 diabetes, had at least one HbA1c above 5.7% after their first
-        metformin date?
-      </blockquote>
-      <div className="actions">
-        <button className="action" disabled={busy} onClick={run}>
-          {busy ? "Counting…" : "Run benchmark"}
-        </button>
-        {research?.patient_count != null && (
-          <button
-            className="secondary"
-            onClick={() =>
-              downloadReceipt(load, {
-                body: official,
-                runId: research.runId,
-              }).catch((e) => setError(e.message))
-            }
-          >
-            Export research receipt
-          </button>
-        )}
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {research && (
-        <div className="answer" role="status">
-          {research.patient_count == null
-            ? "Result hidden for privacy"
-            : research.patient_count.toLocaleString() + " unique patients"}
+      <section className="challenge">
+        <div>
+          <div className="eyebrow">
+            <Target />
+            Official research question
+          </div>
+          <blockquote>
+            How many patients aged 18 or over when they started metformin, with
+            type 2 diabetes, had at least one HbA1c above 5.7% after their first
+            metformin date?
+          </blockquote>
+          <div className="actions">
+            <button className="action" disabled={busy} onClick={run}>
+              {busy ? "Counting…" : "Run benchmark"}
+            </button>
+            {research?.patient_count != null && (
+              <button
+                className="secondary"
+                onClick={() =>
+                  downloadReceipt(load, {
+                    body: official,
+                    runId: research.runId,
+                  }).catch((e) => setError(e.message))
+                }
+              >
+                Export research receipt
+              </button>
+            )}
+          </div>
+          {error && <p role="alert">{error}</p>}
         </div>
+        <aside className="decision">
+          <b>Active dataset {stats.run_id?.slice(0, 8)}</b>
+          {research ? (
+            <div className="count" role="status">
+              {research.patient_count == null ? (
+                "Result hidden for privacy. This question matches a group smaller than the minimum permitted size."
+              ) : (
+                <>
+                  <strong>{research.patient_count.toLocaleString()}</strong>{" "}
+                  unique patients
+                </>
+              )}
+            </div>
+          ) : (
+            <p>
+              {busy
+                ? "Counting unique patients…"
+                : "Run the benchmark to see how many patients meet every criterion."}
+            </p>
+          )}
+          <p>Groups smaller than ten are hidden.</p>
+        </aside>
+      </section>
+      {!research && (
+        <ol className="pathway">
+          {[
+            ["Type 2 diabetes", "Diagnosis recorded on any date"],
+            ["First prescription", "Earliest metformin start"],
+            ["Adult at start", "At least 18 on that date"],
+            ["Later HbA1c", "Above 5.7% on a later day"],
+          ].map(([label, note], i) => (
+            <li key={label}>
+              <span>0{i + 1}</span>
+              <b>{label}</b>
+              <p>{note}</p>
+            </li>
+          ))}
+        </ol>
       )}
-      {research && comparison && (
+      {research?.patient_count != null && comparison && (
         <p>
           Same input files · Original {comparison.original} · Protected dates{" "}
           {comparison.shifted}
         </p>
+      )}
+      {research?.patient_count != null && (
+        <Funnel stats={stats} research={research} />
       )}
       <details className="guide">
         <summary>Explain calculation</summary>
@@ -130,7 +173,6 @@ export default function Research({ stats, load, comparison }) {
         <summary>View research definition</summary>
         <pre>{JSON.stringify(official, null, 2)}</pre>
       </details>
-      {research && <Funnel stats={stats} research={research} />}
     </>
   );
 }

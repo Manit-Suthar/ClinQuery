@@ -31,7 +31,11 @@ async function journey(p) {
       await btn(name).click();
     },
     seen = (t, timeout = 6000) =>
-      p.getByText(t, { exact: false }).first().waitFor({ timeout }),
+      p
+        .getByText(t, { exact: false })
+        .filter({ visible: true })
+        .first()
+        .waitFor({ timeout }),
     shot = async (name) => {
       await p.waitForTimeout(300);
       await p.screenshot({ path: out + name + ".png", fullPage: true });
@@ -39,7 +43,10 @@ async function journey(p) {
   const benchmark = async (n) => {
     await click("Challenge Benchmark");
     await click("Run benchmark");
-    await seen(n + " unique patients");
+    await p
+      .locator("main:visible .count strong")
+      .filter({ hasText: new RegExp("^" + n + "$") })
+      .waitFor();
     console.log("benchmark", n);
   };
   const files = ["patients", "conditions", "medications", "observations"].map(
@@ -134,23 +141,83 @@ async function journey(p) {
   const ask = p.getByPlaceholder("How many patients have type 2 diabetes?");
   await ask.fill("How many patients feel better?");
   await click("Interpret locally");
-  await seen("Unsupported text");
-  for (let i = 0; i < 9; i++) {
-    if (i) await click("Ask a question");
-    await p.locator(".examples button").nth(i).click();
+  await seen("Feeling better is not a recorded outcome");
+  let submissions = 0;
+  p.on("request", (r) => {
+    if (r.url().endsWith("/query")) submissions++;
+  });
+  async function reviewedCount(expected) {
+    const prior = submissions;
     await click("Interpret locally");
-    await click("Review in builder");
-    const q = p.waitForResponse((r) => r.url().endsWith("/query"));
-    await click("Run query");
-    const data = await (await q).json();
-    assert(!data.detail);
-    assert.equal(
-      data.patient_count,
-      [382, 99, 215, 1356, 66, 68, null, 64, 1667][i],
+    await btn("Run query").waitFor();
+    assert.equal(submissions, prior);
+    if ((await ask.inputValue()).includes("type prediabetes")) {
+      await seen("Did you mean a recorded diagnosis");
+      await shot("suggestion");
+    }
+    assert(
+      !/44054006|15777000|4548-4/.test(
+        await p.locator(".definition").innerText(),
+      ),
     );
-    await p.locator(".result .released,.result .redaction").waitFor();
-    console.log("interpreted", i, data.patient_count);
+    await click("Run query");
+    if (expected === null) {
+      await seen(
+        "Result hidden for privacy. This question matches a group smaller than the minimum permitted size.",
+      );
+      assert.equal(await p.locator(".definition .count").count(), 0);
+    } else {
+      const count = p.locator(".definition .count strong");
+      await count.waitFor();
+      assert.equal(await count.innerText(), expected.toLocaleString("en-US"));
+    }
+    assert.equal(submissions, prior + 1);
+    console.log("reviewed", expected);
   }
+  const expected = [382, 1516, 215, 1356, 99, 66, 68, null, 64, 1667];
+  for (let i = 0; i < expected.length; i++) {
+    if (i === 4) await p.getByText("More examples", { exact: true }).click();
+    await p.locator(".examples button").nth(i).click();
+    await reviewedCount(expected[i]);
+    if (i === 0) {
+      await shot("diagnosis");
+      const download = p.waitForEvent("download");
+      await click("Download receipt");
+      assert.equal(
+        JSON.parse(fs.readFileSync(await (await download).path())).result
+          .patient_count,
+        382,
+      );
+    }
+  }
+  await p.getByText("More examples", { exact: true }).click();
+  for (const [phrase, n] of [
+    ["Count patients diagnosed with prediabetes.", 1516],
+    ["Number of patients with type 2 diabetes.", 382],
+    ["How many patients take metformin?", 215],
+    ["How many patients have an HbA1c above 6%?", 1356],
+    ["How many patients have type prediabetes?", 1516],
+  ]) {
+    await ask.fill(phrase);
+    assert.equal(await p.locator(".definition").count(), 0);
+    await reviewedCount(n);
+  }
+  await seen("Based on a recorded diagnosis");
+  await shot("prediabetes");
+  await p.setViewportSize({ width: 390, height: 850 });
+  assert.equal(
+    await p.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    0,
+  );
+  await shot("mobile-review");
+  await p.setViewportSize({ width: 1280, height: 850 });
+  await click("Edit filters");
+  await click("Run query");
+  await seen("Qualifying patients");
+  assert.equal(
+    (await p.locator(".released .display").innerText()).trim(),
+    "1,516",
+  );
   await click("Clear filters");
   await p.getByText("Search the clinical catalog", { exact: true }).click();
   await p.getByLabel("Code or clinical term").fill("HbA1c");

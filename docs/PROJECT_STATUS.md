@@ -119,3 +119,9 @@ Historical RxNorm definitions resolved the eight remaining products. The supplie
 ## Submission handoff
 
 Implementation a036729 passed 70 tests and the complete scripted Chrome journey. The owner guides cover one-command local startup after build, alternate data, recovery, demonstration and later Vercel/Render configuration. Both print sizes fit one page. See [QA](QA_REPORT.md) and [deployment](DEPLOYMENT_GUIDE.md). Remaining owner actions include review, recording and submission. Live Gemini and hosted deployment remain unverified.
+
+## Final UI and research hotfix
+
+Baseline 3de0f42 is tagged clinquery-polish-baseline-3de0f42. The six pages now surface source volumes, processing steps, cleaning and analysis shortcuts, benchmark criteria, direct research review and safety controls. The offline parser asks for confirmation of minor corrections and preserves unsupported conditions by declining to execute them.
+
+All 82 tests passed. The production build and Chrome journey passed, including all ten examples, five typed variants, confirmation before execution, privacy handling, receipts, mobile layout, upload and recovery, safety tests and 96 ML groups. Both benchmark modes and the independent checker returned 66. The alternate fixture returned 10. Four mixed-unit tests stay separate. No deployment or live Gemini verification.

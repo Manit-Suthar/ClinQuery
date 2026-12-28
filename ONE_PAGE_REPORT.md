@@ -6,7 +6,7 @@
 
 ## Design and data quality
 
-Python validates four CSVs record by record. SQLite tracks exact duplicates in memory. DuckDB persists linked tables for repeated SQL queries. FastAPI serves aggregates to a React interface. A private ledger accounts for removed rows by file, record number and reason.
+Python validates four CSVs record by record. SQLite tracks exact duplicates in memory. DuckDB persists linked tables for repeated SQL queries. FastAPI serves aggregate counts to React. Researchers confirm criteria in plain language before execution. A recorded prediabetes diagnosis stays distinct from a lab threshold. A private ledger accounts for removed rows by file, record number and reason.
 
 | Supplied synthetic export | Outcome |
 | --- | --- |
@@ -27,6 +27,6 @@ Counts below ten are hidden. Two permitted counts of 12 and 11 can still expose 
 
 A syntactically valid measurement can still be unusual. This motivated a NumPy Isolation Forest compared with IQR and median deviations across 96 compatible groups. Aggregate flags support review, with no automatic edits or clinical validation claim.
 
-AI assisted implementation and tests. We corrected invalid anti-join syntax, rejected unverified unit merging and removed number animations after a screenshot captured an intermediate count. Offline questions require review. Optional Gemini was tested with mocks only. [AI log](docs/AI_LOG.md)
+AI assisted implementation and tests. We corrected invalid anti-join syntax, rejected unverified unit merging and removed number animations after a screenshot captured an intermediate count. Chrome verified ten offline examples. Optional Gemini was tested with mocks only. [AI log](docs/AI_LOG.md)
 
 Synthetic data adapted from [MITRE’s Coherent Data Set](https://registry.opendata.aws/synthea-coherent-data/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

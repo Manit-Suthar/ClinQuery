@@ -67,9 +67,9 @@ export default function Result({ entry, busy, query, stats, research, error }) {
           </motion.svg>
           <div>
             <h2>
-              <Lock /> Result hidden for privacy
+              <Lock /> Result hidden for privacy.
             </h2>
-            <p>{result.reason}</p>
+            <p>This question matches a group smaller than the minimum permitted size.</p>
           </div>
         </div>
       ) : (

@@ -4,7 +4,7 @@ Use only the supplied synthetic sample or approved fictional fixtures. Follow [l
 
 ## Home and Import Data
 
-1. With no matched pair, Home shows **Get started**. With a pair, expect **Processed dataset active**, **Continue researching**, **View dataset summary** and **Import another dataset**. Service readiness does not imply data availability.
+1. With no matched pair, Home shows **Required files**. With a pair, expect **Processed dataset active**, **Continue researching**, **View dataset summary** and **Import another dataset**. Service readiness does not imply data availability.
 2. Choose **Explore the supplied sample dataset** if available. Otherwise use **Import Data**. The sample requires the supplied folder in the project root. A different approved root appears as a numbered **Approved folder**. No folder names or server paths are displayed.
 3. To test uploads, choose **Select four CSV files** and select all four at once under **Choose CSV files**. Try three first, an unexpected filename, then a missing column in a fictional copy. Expect a missing status, a filename error or a named header requirement. Do not edit the supplied files.
 4. Select **Supplied sample dataset**, check **I confirm these records are synthetic.** and choose **Validate files**. Expect four verified headers. Leave **Protect patient dates** unchecked, choose **Process dataset** and watch actual stage and row counts. Review accepted and rejected records and choose **Use processed dataset**. The active page switches to Data Quality. A malformed CSV must leave the prior dataset usable.
@@ -18,11 +18,14 @@ Use only the supplied synthetic sample or approved fictional fixtures. Follow [l
 
 ## Research Explorer
 
-Choose **Ask a question**. Type one example, click **Interpret locally**, read the plain-language interpretation, choose **Review in builder**, verify the criteria, then **Run query**. Repeat via **Ask a question**. Offline review requires no credentials.
+Choose **Ask a question**. Type one example, click **Interpret locally**, read the plain-language interpretation, check **Research criteria**, then click **Run query** on the same screen. **Edit filters** opens the manual builder. **Technical details** shows the codes. **Download receipt** exports the reviewed study. Changing the input clears the last answer. Click **More examples** for additional questions. Offline review requires no credentials.
 
 | Example or example button | Expected on supplied data |
 | --- | --- |
 | How many patients have type 2 diabetes? | 382 |
+| How many patients have prediabetes? | 1,516 recorded diagnoses |
+| How many patients have type prediabetes? | Suggested correction, then 1,516 after confirmation |
+| How many patients take metformin? | Confirmation of prescription history, then 215 |
 | How many patients were prescribed metformin? | 215 |
 | How many patients started metformin after age 40? | 99, meaning completed age at least 41 |
 | How many patients had HbA1c above 6%? | 1,356 |
