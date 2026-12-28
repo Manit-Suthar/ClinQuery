@@ -3,6 +3,7 @@ import { systems, guidance } from "../data/clinicalReference";
 import { motion } from "framer-motion";
 import AnimatedNumber, { number } from "../components/AnimatedNumber";
 import Pipeline from "../components/Pipeline";
+import ClinicalIntelligence from "../components/ClinicalIntelligence";
 
 const rules = {
   medication_mapped_rows: ["RxNorm mapped", "Prescriptions resolved to ingredient names."],
@@ -31,7 +32,7 @@ const rules = {
   ],
 };
 
-export default function Overview({ stats, research, openResearch, openStudio }) {
+export default function Overview({ stats, research, openResearch, openStudio, load }) {
   if (!stats.tables) return <p className="notice alert">{stats.reason}</p>;
   const raw = Object.values(stats.tables).reduce(
     (n, row) => n + row.input_rows,
@@ -118,6 +119,7 @@ export default function Overview({ stats, research, openResearch, openStudio }) 
           </tbody>
         </table>
       </section>
+      <ClinicalIntelligence load={load} />
       <section className="guide">
         <div className="between">
           <h2>
