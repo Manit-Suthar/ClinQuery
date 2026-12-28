@@ -28,6 +28,7 @@ const sections = [
 ];
 
 export default function App() {
+  const [saved, setSaved] = useState([]);
   const [history, setHistory] = useState([]);
   const [page, setPage] = useState(0);
   const [data, setData] = useState(null);
@@ -137,6 +138,8 @@ export default function App() {
               >
                 <View
                   {...data}
+                  saved={saved}
+                  setSaved={setSaved}
                   history={history}
                   setHistory={setHistory}
                   activate={() => { setPage(0); connect(); }}

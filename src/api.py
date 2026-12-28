@@ -297,3 +297,25 @@ def catalog(search: str = ""):
                                "ingredients": record.get("ingredients", []),
                                "normalization": record.get("status", "validated code")})
     return {"concepts": result}
+
+
+class InterpretationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: str = Field(min_length=1, max_length=400)
+
+
+@app.post("/interpret")
+def interpret_question(body: InterpretationRequest):
+    from .interpret import interpret
+
+    parameters = interpret(body.question)
+    if parameters is not None:
+        try:
+            validated = Filters.model_validate(parameters).model_dump(mode="json", exclude_defaults=True)
+        except ValueError:
+            parameters = None
+        else:
+            return {"status": "review", "method": "offline", "definition": validated,
+                    "message": "Review the structured filters before running the query."}
+    return {"status": "clarify", "method": "offline", "definition": None,
+            "message": "Use an explicit diagnosis such as type 2 diabetes or prediabetes, metformin, and a numeric HbA1c percent threshold. Unsupported text was discarded."}

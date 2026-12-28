@@ -1,3 +1,5 @@
+import ResearchInput from "../components/ResearchInput";
+import ClinicalCatalog from "../components/ClinicalCatalog";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -82,8 +84,9 @@ function parameters(form) {
   const body = { ...form };
   for (const field of ["lab_value", "min_age_at_drug"]) {
     if (body[field] == null || body[field] === "") delete body[field];
-    else body[field] = Number(body[field]);
+    else if (field !== "lab_value") body[field] = Number(body[field]);
   }
+  if (body.diagnosis_codes) body.diagnosis_codes = body.diagnosis_codes.map(c=>c.trim()).filter(Boolean);
   return body;
 }
 
@@ -94,6 +97,8 @@ export default function Console({
   research,
   history,
   setHistory,
+  saved,
+  setSaved,
 }) {
   const [form, setForm] = useState(() => {
     const available =
@@ -117,7 +122,11 @@ export default function Console({
     setError("");
     setEntry(null);
     const next = { ...form, [field]: value };
+    if (field === "diagnosis_code") delete next.diagnosis_codes;
+    if (field === "drug_name") delete next.drug_code;
+    if (field === "require_lab_after_drug" && !value) delete next.max_days_after_drug;
     if (field === "lab_code") {
+      if (!value) delete next.min_observations;
       const options = unitsFor(value);
       next.lab_unit =
         options.length === 1 && !labFor(value)?.mixed_units
@@ -190,6 +199,22 @@ export default function Console({
 
   return (
     <>
+      <ResearchInput busy={busy} load={load} apply={definition=>{
+        setForm(definition); setEntry(null); setError("");
+      }}/>
+      <ClinicalCatalog busy={busy} load={load} apply={item=>{
+        if(item.system === "RxNorm"){
+          setForm({...form,drug_code:item.code,drug_name:undefined});
+          setEntry(null);setError("");
+        } else change(item.system === "SNOMED CT" ? "diagnosis_code" : "lab_code", item.code);
+      }}/>
+      <details className="guide">
+        <summary>Saved session definitions</summary>
+        <button onClick={()=>setSaved([...saved.slice(-9),parameters(form)])}>Save current definition</button>
+        {saved.map((definition,index)=><button key={index} disabled={busy} onClick={()=>{
+          setForm(definition);setEntry(null);setError("");
+        }}>Load definition {index+1}</button>)}
+      </details>
       <div className="presets">
         {presets.map(([label, Icon, values]) => (
           <button
@@ -249,6 +274,18 @@ export default function Console({
                   onChange={(e) => change("lab_value", e.target.value)}
                 />
               </label>
+              <label>Diagnosis codes (advanced)<input value={form.diagnosis_codes?.join(",") || ""}
+                onChange={e=>{setForm({...form,diagnosis_code:undefined,diagnosis_codes:e.target.value.split(",")});setEntry(null);}}/></label>
+              {select("Diagnosis matching","diagnosis_mode",["any","all"],!form.diagnosis_codes?.length)}
+              <label>Drug product code<input value={form.drug_code || ""} onChange={e=>{
+                setForm({...form,drug_code:e.target.value || undefined,drug_name:undefined});setEntry(null);
+              }}/></label>
+              <label>Maximum days after first drug<input type="number" min="1" max="36500"
+                disabled={!form.require_lab_after_drug} value={form.max_days_after_drug ?? ""}
+                onChange={e=>change("max_days_after_drug", e.target.value ? Number(e.target.value) : undefined)}/></label>
+              <label>Minimum observations<input type="number" min="1" max="1000"
+                disabled={!form.lab_code} value={form.min_observations ?? ""}
+                onChange={e=>change("min_observations", e.target.value ? Number(e.target.value) : undefined)}/></label>
               <Threshold query={query} change={(v) => change("lab_value", v)} />
               <label>
                 Minimum age at drug
@@ -264,7 +301,7 @@ export default function Console({
                 type="button"
                 className="toggle"
                 role="switch"
-                aria-checked={form.require_lab_after_drug}
+                aria-checked={Boolean(form.require_lab_after_drug)}
                 onClick={() =>
                   change("require_lab_after_drug", !form.require_lab_after_drug)
                 }

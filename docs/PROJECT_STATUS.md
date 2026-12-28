@@ -72,3 +72,5 @@ Baseline tag `clinquery-evolution-baseline-20261228` was pushed after 29 tests, 
 The expanded research API supports diagnosis ANY/ALL, exact decimal comparisons, medication ingredients, relative lab windows and minimum observation counts. The catalog publishes reviewed labels and thresholded availability. The official funnel withholds its stages when adjacent exact values would reveal a nonzero difference below ten. Thirty-one tests passed.
 
 Pipeline Studio can build and activate a real candidate using the configured local root and a Studio token. It polls actual ingestion progress and preserves the active pair during builds. Browser integration passed the production build. Automated coverage includes authorization, invalid IDs and successful activation. Thirty-two pytest cases passed.
+
+The offline interpreter handles complete, supported questions about type 2 diabetes, prediabetes, metformin age and HbA1c criteria. It returns a reviewable definition and never executes a query. The console also supports adding catalog concepts, editing advanced filters and saving session definitions. Thirty-eight tests and the production build passed.

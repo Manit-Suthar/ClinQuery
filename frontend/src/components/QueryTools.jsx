@@ -16,8 +16,11 @@ export function translate(q) {
           : "diagnosis " + q.diagnosis_code),
     );
   }
-  if (q.drug_name || q.min_age_at_drug != null || q.require_lab_after_drug) {
-    parts.push("who started " + (q.drug_name || "their first medication"));
+  if (q.diagnosis_codes?.length) {
+    parts.push("with " + (q.diagnosis_mode === "all" ? "all" : "any") + " of diagnosis codes " + q.diagnosis_codes.join(", "));
+  }
+  if (q.drug_name || q.drug_code || q.min_age_at_drug != null || q.require_lab_after_drug) {
+    parts.push("who started " + (q.drug_name || (q.drug_code ? "drug " + q.drug_code : "their first medication")));
     if (q.min_age_at_drug != null) parts.push("at age ≥ " + q.min_age_at_drug);
   }
   if (q.lab_code || q.require_lab_after_drug) {
@@ -55,6 +58,8 @@ export function translate(q) {
         : "on any date",
     );
   }
+  if (q.max_days_after_drug != null) parts.push("within " + q.max_days_after_drug + " days");
+  if (q.min_observations > 1) parts.push("with at least " + q.min_observations + " qualifying observations");
   return parts.join(" ") + ".";
 }
 

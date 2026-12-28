@@ -23,3 +23,5 @@ Verified RxNorm ingredient links and product properties rather than parsing sour
 Used parameterized filters for the advanced engine and a Decimal comparator for arbitrary lab thresholds. Catalog labels are drawn from reviewed terminology. Kept rare availability outside the catalog regardless of terminology coverage.
 
 Added Studio as an opt-in local interface to the existing pipeline. Selected opaque dataset IDs, a local authorization token and separate candidate directories to avoid exposing paths or interrupting active research. Activation lasts for the server session.
+
+Built an anchored offline interpreter rather than sending reader questions to a model. Unsupported clauses now require clarification and raw question text is omitted from responses. The browser searches the returned clinical catalog locally.
