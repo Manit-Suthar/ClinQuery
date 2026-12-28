@@ -296,3 +296,15 @@ def test_globulin_conversion_preserves_measurement_and_decimal_precision(tmp_pat
         )
         assert con.execute("SELECT count(DISTINCT units) FROM observations WHERE code='33914-3'").fetchone() == (2,)
     assert json.loads(report.read_text())["normalization_stats"]["lab_converted_rows"] == 1
+
+
+def test_advanced_query_combines_diagnosis_window_and_observation_count(edge_client):
+    query = dict(diagnosis_codes=["44054006", "99910001"], drug_name="metformin",
+                 lab_code="4548-4", lab_operator=">", lab_value="5.79",
+                 require_lab_after_drug=True, max_days_after_drug=1)
+    assert edge_client.post("/query", json=query).json()["patient_count"] == 10
+    assert edge_client.post("/query", json={**query, "diagnosis_mode": "all"}).json() == SUPPRESSED
+    assert edge_client.post("/query", json={**query, "min_observations": 2}).json() == SUPPRESSED
+    assert edge_client.post("/query", json={**query, "require_lab_after_drug": False}).status_code == 422
+    result = edge_client.get("/catalog", params={"search": "metformin"}).json()
+    assert [(r["code"], r["patient_count"]) for r in result["concepts"]] == [("860975", 10)]

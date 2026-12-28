@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from decimal import Decimal
 from typing import Literal
 
 import duckdb
@@ -11,9 +12,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .metadata import CODE_PATTERNS, PUBLIC_UNITS
+from .normalization import REGISTRY
 from .pipeline import COHORT, FIELDS, NORMALIZATIONS, REASONS
 
 app = FastAPI()
@@ -75,20 +77,26 @@ def research():
             f"(SELECT count(*) FROM {stage})" for stage in stages)).fetchone()
     if min(counts) < MINIMUM:
         return SUPPRESSED
+    if any(0 < a - b < MINIMUM for a, b in zip(counts, counts[1:])):
+        return {"patient_count": counts[-1], "reason": "Funnel withheld because a stage difference is below ten."}
     return {"patient_count": counts[-1], "funnel": dict(zip(stages, counts))}
 
 
 class Filters(BaseModel):
     model_config = ConfigDict(extra="forbid")
     diagnosis_code: str | None = None
+    diagnosis_codes: list[str] = Field(default_factory=list, max_length=20)
+    diagnosis_mode: Literal["any", "all"] = "any"
     drug_name: str | None = None
     drug_code: str | None = None
     lab_unit: str | None = None
     lab_code: str | None = None
     lab_operator: Literal[">", ">=", "<", "<=", "="] | None = None
-    lab_value: FiniteFloat | None = None
+    lab_value: Decimal | None = Field(default=None, allow_inf_nan=False)
     min_age_at_drug: int | None = Field(None, ge=0)
     require_lab_after_drug: bool = False
+    max_days_after_drug: int | None = Field(default=None, ge=1, le=36500)
+    min_observations: int = Field(default=1, ge=1, le=1000)
 
     @model_validator(mode="after")
     def check_filters(self):
@@ -96,6 +104,14 @@ class Filters(BaseModel):
             raise ValueError("Provide both comparison fields.")
         if self.drug_code is not None and self.drug_name is not None:
             raise ValueError("Choose one drug filter.")
+        if self.diagnosis_code is not None and self.diagnosis_codes:
+            raise ValueError("Choose a single diagnosis or a list.")
+        if len(set(self.diagnosis_codes)) != len(self.diagnosis_codes):
+            raise ValueError("Duplicate diagnosis codes.")
+        if self.max_days_after_drug is not None and not self.require_lab_after_drug:
+            raise ValueError("A time window requires a later lab date.")
+        if self.min_observations > 1 and self.lab_code is None:
+            raise ValueError("Observation counts require a lab code.")
         return self
 
 
@@ -103,6 +119,12 @@ class Filters(BaseModel):
 def query(filters: Filters):
     with connect() as db:
         return count_cohort(db, filters)
+
+
+def compare_measurement(raw, operator, threshold):
+    from operator import eq, ge, gt, le, lt
+
+    return {">": gt, ">=": ge, "<": lt, "<=": le, "=": eq}[operator](Decimal(raw), Decimal(threshold))
 
 
 def count_cohort(db, filters):
@@ -134,6 +156,12 @@ def count_cohort(db, filters):
     if filters.diagnosis_code is not None:
         predicates.append("EXISTS (SELECT 1 FROM conditions WHERE patient=p.Id AND code=?)")
         params.append(filters.diagnosis_code)
+    if filters.diagnosis_codes:
+        predicates.append(
+            "(SELECT count(DISTINCT code) FROM conditions WHERE patient=p.Id AND code IN (SELECT unnest(?))) >= ?"
+        )
+        params.extend([filters.diagnosis_codes,
+                       len(filters.diagnosis_codes) if filters.diagnosis_mode == "all" else 1])
     if filters.lab_code is not None:
         lab.append("code=?")
         params.append(filters.lab_code)
@@ -143,16 +171,22 @@ def count_cohort(db, filters):
     if filters.lab_operator is not None:
         # Only the five validated SQL operator tokens can reach this expression.
         if (filters.lab_code == "4548-4" and unit == "%" and
-                filters.lab_operator == ">" and filters.lab_value == 5.7):
+                filters.lab_operator == ">" and filters.lab_value == Decimal("5.7")):
             lab.append("above_threshold")
         else:
-            lab.append(f"try_cast(value AS DOUBLE) {filters.lab_operator} ?")
-            params.append(filters.lab_value)
+            db.create_function("compare_measurement", compare_measurement,
+                               ["VARCHAR", "VARCHAR", "VARCHAR"], "BOOLEAN")
+            lab.append("compare_measurement(value, ?, ?)")
+            params.extend([filters.lab_operator, str(filters.lab_value)])
     if filters.require_lab_after_drug:
         lab.append("date > rx.first_day")
+    if filters.max_days_after_drug is not None:
+        lab.append("date_diff('day', rx.first_day, date) <= ?")
+        params.append(filters.max_days_after_drug)
     if lab:
-        predicates.append("EXISTS (SELECT 1 FROM observations WHERE patient=p.Id AND "
-                          + " AND ".join(lab) + ")")
+        predicates.append("(SELECT count(*) FROM observations WHERE patient=p.Id AND "
+                          + " AND ".join(lab) + ") >= ?")
+        params.append(filters.min_observations)
     where = " WHERE " + " AND ".join(predicates) if predicates else ""
     count = db.execute("SELECT count(DISTINCT p.Id) FROM patients p " + join + where, params).fetchone()[0]
     if count < MINIMUM:
@@ -233,3 +267,23 @@ def differencing_attack():
             "Add calibrated noise with differential privacy.",
         ],
     }
+
+
+@app.get("/catalog")
+def catalog(search: str = ""):
+    # Labels come from reviewed terminology rather than uploaded descriptions.
+    labels = {"44054006": "Type 2 diabetes mellitus", "15777000": "Prediabetes",
+              "4548-4": "Hemoglobin A1c", "10834-0": "Calculated globulin"}
+    published = codes()
+    result = []
+    for field, system in [("diagnosis_codes", "SNOMED CT"), ("drug_codes", "RxNorm"),
+                          ("lab_codes", "LOINC / local")]:
+        for entry in published[field]:
+            code = entry["code"]
+            record = REGISTRY["products"].get(code, {}) if field == "drug_codes" else {}
+            label = record.get("product") or labels.get(code) or code
+            if search.casefold() in f"{code} {label} {' '.join(record.get('ingredients', []))}".casefold():
+                result.append({**entry, "system": system, "label": label,
+                               "ingredients": record.get("ingredients", []),
+                               "normalization": record.get("status", "validated code")})
+    return {"concepts": result}

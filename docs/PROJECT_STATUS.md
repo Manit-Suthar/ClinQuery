@@ -68,3 +68,5 @@ Verification passed for 29 pytest cases, the five-check bad-input demo, the Vite
 ## Product evolution baseline and normalization
 
 Baseline tag `clinquery-evolution-baseline-20261228` was pushed after 29 tests, the synthetic demo and the independent count passed. A pinned RxNorm registry maps 153 of 161 product codes. One reviewed globulin conversion normalized 10 observations. Both fresh pipeline builds returned 66 with the same 1,249 duplicate rejections. Thirty tests passed.
+
+The expanded research API supports diagnosis ANY/ALL, exact decimal comparisons, medication ingredients, relative lab windows and minimum observation counts. The catalog publishes reviewed labels and thresholded availability. The official funnel withholds its stages when adjacent exact values would reveal a nonzero difference below ten. Thirty-one tests passed.
