@@ -122,8 +122,8 @@ def count_cohort(db, filters):
         drug.append("code = ?")
         params.append(filters.drug_code)
     if filters.drug_name is not None:
-        drug.append("lower(generic_name) = lower(?)")
-        params.append(filters.drug_name)
+        drug.append("(lower(generic_name) = lower(?) OR list_contains(ingredients, lower(?)))")
+        params.extend([filters.drug_name, filters.drug_name])
     if drug or filters.require_lab_after_drug or filters.min_age_at_drug is not None:
         where = " WHERE " + " AND ".join(drug) if drug else ""
         join = f"""JOIN (SELECT patient, min(start) first_day, min(age_at_start) first_age
@@ -170,7 +170,7 @@ def codes():
     result = {}
     with connect() as db:
         for key, (table, column) in catalogs.items():
-            pattern = CODE_PATTERNS.get(table) if column == "code" else "metformin"
+            pattern = CODE_PATTERNS.get(table) if column == "code" else r"[A-Za-z0-9 .+()/-]{1,160}"
             if key == "lab_codes":
                 rows = db.execute("""
                     WITH ranked AS (

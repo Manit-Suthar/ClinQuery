@@ -1,0 +1,1285 @@
+{
+  "products": {
+    "1000126": {
+      "ingredients": [
+        "medroxyprogesterone"
+      ],
+      "product": "1 ML medroxyprogesterone acetate 150 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1014676": {
+      "ingredients": [
+        "cetirizine"
+      ],
+      "product": "cetirizine hydrochloride 5 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1014678": {
+      "ingredients": [
+        "cetirizine"
+      ],
+      "product": "cetirizine hydrochloride 10 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1043400": {
+      "ingredients": [
+        "acetaminophen",
+        "dextromethorphan",
+        "doxylamine"
+      ],
+      "product": "acetaminophen 21.7 MG/ML / dextromethorphan hydrobromide 1 MG/ML / doxylamine succinate 0.417 MG/ML Oral Solution",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1049221": {
+      "ingredients": [
+        "acetaminophen",
+        "oxycodone"
+      ],
+      "product": "acetaminophen 325 MG / oxycodone hydrochloride 5 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1049630": {
+      "ingredients": [
+        "diphenhydramine"
+      ],
+      "product": "diphenhydramine hydrochloride 25 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1049635": {
+      "ingredients": [
+        "acetaminophen",
+        "oxycodone"
+      ],
+      "product": "acetaminophen 325 MG / oxycodone hydrochloride 2.5 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "105078": {
+      "status": "unmapped"
+    },
+    "105585": {
+      "ingredients": [
+        "methotrexate"
+      ],
+      "product": "methotrexate 2.5 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "106258": {
+      "ingredients": [
+        "hydrocortisone"
+      ],
+      "product": "hydrocortisone 10 MG/ML Topical Cream",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "106892": {
+      "ingredients": [
+        "insulin isophane",
+        "insulin, regular, human"
+      ],
+      "product": "insulin isophane, human 70 UNT/ML / insulin, regular, human 30 UNT/ML Injectable Suspension [Humulin]",
+      "status": "mapped",
+      "type": "SBD"
+    },
+    "1091392": {
+      "ingredients": [
+        "methylphenidate"
+      ],
+      "product": "methylphenidate hydrochloride 20 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1094107": {
+      "ingredients": [
+        "phenazopyridine"
+      ],
+      "product": "phenazopyridine hydrochloride 100 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1100184": {
+      "ingredients": [
+        "donepezil"
+      ],
+      "product": "donepezil hydrochloride 23 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1114085": {
+      "ingredients": [
+        "zoledronic acid"
+      ],
+      "product": "100 ML zoledronic acid 0.04 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1190795": {
+      "ingredients": [
+        "atropine"
+      ],
+      "product": "1 ML atropine sulfate 1 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1234995": {
+      "ingredients": [
+        "rocuronium"
+      ],
+      "product": "rocuronium bromide 10 MG/ML Injectable Solution",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1359133": {
+      "ingredients": [
+        "ethinyl estradiol",
+        "ferrous fumarate",
+        "norethindrone"
+      ],
+      "product": "{5 (ethinyl estradiol 0.02 MG / norethindrone acetate 1 MG Oral Tablet) / 7 (ethinyl estradiol 0.03 MG / norethindrone acetate 1 MG Oral Tablet) / 9 (ethinyl estradiol 0.035 MG / norethindrone acetate 1 MG Oral Tablet) / 7 (ferrous fumarate 75 MG Oral Tablet) } Pack [Estrostep Fe 28 Day]",
+      "status": "mapped",
+      "type": "BPCK"
+    },
+    "1362805": {
+      "ingredients": [
+        "calcium carbonate",
+        "cholecalciferol",
+        "vitamin k"
+      ],
+      "product": "calcium carbonate 1250 MG / cholecalciferol 1000 UNT / vitamin K 0.4 MG Chewable Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1363309": {
+      "ingredients": [
+        "chlorpheniramine"
+      ],
+      "product": "chlorpheniramine maleate 4 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1366343": {
+      "status": "unmapped"
+    },
+    "1367439": {
+      "ingredients": [
+        "ethinyl estradiol",
+        "etonogestrel"
+      ],
+      "product": "21 DAY ethinyl estradiol 0.000625 MG/HR / etonogestrel 0.005 MG/HR Vaginal System [NuvaRing]",
+      "status": "mapped",
+      "type": "SBD"
+    },
+    "1373463": {
+      "ingredients": [
+        "canagliflozin"
+      ],
+      "product": "canagliflozin 100 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "141918": {
+      "ingredients": [
+        "terfenadine"
+      ],
+      "product": "terfenadine 60 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1534809": {
+      "ingredients": [
+        "ethinyl estradiol",
+        "norelgestromin"
+      ],
+      "product": "168 HR ethinyl estradiol 0.00146 MG/HR / norelgestromin 0.00625 MG/HR Transdermal System",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1599803": {
+      "ingredients": [
+        "donepezil",
+        "memantine"
+      ],
+      "product": "24 HR donepezil hydrochloride 10 MG / memantine hydrochloride 28 MG Extended Release Oral Capsule",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1601380": {
+      "ingredients": [
+        "palbociclib"
+      ],
+      "product": "palbociclib 100 MG Oral Capsule",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1605257": {
+      "ingredients": [
+        "levonorgestrel"
+      ],
+      "product": "levonorgestrel 0.000813 MG/HR Intrauterine System [Liletta]",
+      "status": "mapped",
+      "type": "SBD"
+    },
+    "1650142": {
+      "ingredients": [
+        "doxycycline"
+      ],
+      "product": "doxycycline monohydrate 100 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1652673": {
+      "ingredients": [
+        "doxycycline"
+      ],
+      "product": "doxycycline monohydrate 50 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1656354": {
+      "ingredients": [
+        "sacubitril",
+        "valsartan"
+      ],
+      "product": "sacubitril 97 MG / valsartan 103 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1659149": {
+      "ingredients": [
+        "piperacillin",
+        "tazobactam"
+      ],
+      "product": "piperacillin 4000 MG / tazobactam 500 MG Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1659263": {
+      "ingredients": [
+        "heparin"
+      ],
+      "product": "1 ML heparin sodium, porcine 5000 UNT/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1660014": {
+      "ingredients": [
+        "epinephrine"
+      ],
+      "product": "1 ML epinephrine 1 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1665227": {
+      "status": "unmapped"
+    },
+    "1719286": {
+      "ingredients": [
+        "furosemide"
+      ],
+      "product": "10 ML furosemide 10 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1723208": {
+      "status": "unmapped"
+    },
+    "1729584": {
+      "ingredients": [
+        "remifentanil"
+      ],
+      "product": "remifentanil 2 MG Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1732136": {
+      "ingredients": [
+        "morphine"
+      ],
+      "product": "1 ML morphine sulfate 5 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1732186": {
+      "ingredients": [
+        "epirubicin"
+      ],
+      "product": "100 ML epirubicin hydrochloride 2 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1734340": {
+      "ingredients": [
+        "etoposide"
+      ],
+      "product": "etoposide 100 MG Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1734919": {
+      "ingredients": [
+        "cyclophosphamide"
+      ],
+      "product": "cyclophosphamide 1000 MG Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1735006": {
+      "ingredients": [
+        "fentanyl"
+      ],
+      "product": "10 ML fentanyl 0.05 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1736776": {
+      "ingredients": [
+        "oxaliplatin"
+      ],
+      "product": "10 ML oxaliplatin 5 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1736854": {
+      "ingredients": [
+        "cisplatin"
+      ],
+      "product": "cisplatin 50 MG Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1740467": {
+      "ingredients": [
+        "ondansetron"
+      ],
+      "product": "2 ML ondansetron 2 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1790099": {
+      "ingredients": [
+        "doxorubicin"
+      ],
+      "product": "10 ML doxorubicin hydrochloride 2 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1803932": {
+      "ingredients": [
+        "leucovorin"
+      ],
+      "product": "leucovorin 100 MG Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1804799": {
+      "ingredients": [
+        "alteplase"
+      ],
+      "product": "alteplase 100 MG Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1808217": {
+      "ingredients": [
+        "propofol"
+      ],
+      "product": "100 ML propofol 10 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1809104": {
+      "ingredients": [
+        "sufentanil"
+      ],
+      "product": "5 ML sufentanil 0.05 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1856546": {
+      "ingredients": [
+        "levonorgestrel"
+      ],
+      "product": "levonorgestrel 0.000729 MG/HR Intrauterine System [Kyleena]",
+      "status": "mapped",
+      "type": "SBD"
+    },
+    "1860154": {
+      "ingredients": [
+        "oxycodone"
+      ],
+      "product": "Abuse-Deterrent 12 HR oxycodone hydrochloride 15 MG Extended Release Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1860480": {
+      "ingredients": [
+        "docetaxel"
+      ],
+      "product": "1 ML docetaxel 20 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1870230": {
+      "ingredients": [
+        "epinephrine"
+      ],
+      "product": "NDA020800 0.3 ML epinephrine 1 MG/ML Auto-Injector",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1873983": {
+      "ingredients": [
+        "ribociclib"
+      ],
+      "product": "ribociclib 200 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1940648": {
+      "ingredients": [
+        "neratinib"
+      ],
+      "product": "neratinib 40 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "1946840": {
+      "ingredients": [
+        "abemaciclib"
+      ],
+      "product": "abemaciclib 100 MG Oral Tablet [Verzenio]",
+      "status": "mapped",
+      "type": "SBD"
+    },
+    "197319": {
+      "ingredients": [
+        "allopurinol"
+      ],
+      "product": "allopurinol 100 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "197361": {
+      "ingredients": [
+        "amlodipine"
+      ],
+      "product": "amlodipine 5 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "197378": {
+      "ingredients": [
+        "astemizole"
+      ],
+      "product": "astemizole 10 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "197541": {
+      "ingredients": [
+        "colchicine"
+      ],
+      "product": "colchicine 0.6 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "197591": {
+      "ingredients": [
+        "diazepam"
+      ],
+      "product": "diazepam 5 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "197604": {
+      "ingredients": [
+        "digoxin"
+      ],
+      "product": "digoxin 0.125 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "198014": {
+      "ingredients": [
+        "naproxen"
+      ],
+      "product": "naproxen 500 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "198031": {
+      "ingredients": [
+        "nicotine"
+      ],
+      "product": "24 HR nicotine 0.292 MG/HR Transdermal System",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "198240": {
+      "ingredients": [
+        "tamoxifen"
+      ],
+      "product": "tamoxifen 10 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "198405": {
+      "ingredients": [
+        "ibuprofen"
+      ],
+      "product": "ibuprofen 100 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "198767": {
+      "status": "unmapped"
+    },
+    "200033": {
+      "ingredients": [
+        "carvedilol"
+      ],
+      "product": "carvedilol 25 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "200064": {
+      "ingredients": [
+        "letrozole"
+      ],
+      "product": "letrozole 2.5 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "2001499": {
+      "ingredients": [
+        "vitamin b12"
+      ],
+      "product": "vitamin B12 5 MG/ML Injectable Solution",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "204892": {
+      "ingredients": [
+        "clonazepam"
+      ],
+      "product": "clonazepam 0.25 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "205532": {
+      "ingredients": [
+        "dornase alfa"
+      ],
+      "product": "dornase alfa 1 MG/ML Inhalation Solution [Pulmozyme]",
+      "status": "mapped",
+      "type": "SBD"
+    },
+    "205923": {
+      "ingredients": [
+        "epoetin alfa"
+      ],
+      "product": "1 ML epoetin alfa 4000 UNT/ML Injection [Epogen]",
+      "status": "mapped",
+      "type": "SBD"
+    },
+    "2119714": {
+      "ingredients": [
+        "hyaluronidase",
+        "trastuzumab"
+      ],
+      "product": "5 ML hyaluronidase-oysk 2000 UNT/ML / trastuzumab-oysk 120 MG/ML Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "2123111": {
+      "ingredients": [
+        "albuterol"
+      ],
+      "product": "NDA020503 200 ACTUAT albuterol 0.09 MG/ACTUAT Metered Dose Inhaler",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "235389": {
+      "ingredients": [
+        "mestranol",
+        "norethynodrel"
+      ],
+      "product": "mestranol / norethynodrel",
+      "status": "mapped",
+      "type": "MIN"
+    },
+    "241834": {
+      "ingredients": [
+        "cyclosporine"
+      ],
+      "product": "cyclosporine, modified 100 MG Oral Capsule",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "243670": {
+      "ingredients": [
+        "aspirin"
+      ],
+      "product": "aspirin 81 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "259255": {
+      "ingredients": [
+        "atorvastatin"
+      ],
+      "product": "atorvastatin 80 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "308136": {
+      "ingredients": [
+        "amlodipine"
+      ],
+      "product": "amlodipine 2.5 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "308182": {
+      "ingredients": [
+        "amoxicillin"
+      ],
+      "product": "amoxicillin 250 MG Oral Capsule",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "308192": {
+      "ingredients": [
+        "amoxicillin"
+      ],
+      "product": "amoxicillin 500 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "308971": {
+      "ingredients": [
+        "carbamazepine"
+      ],
+      "product": "carbamazepine 20 MG/ML Oral Suspension [Tegretol]",
+      "status": "mapped",
+      "type": "SBD"
+    },
+    "309043": {
+      "ingredients": [
+        "cefaclor"
+      ],
+      "product": "12 HR cefaclor 500 MG Extended Release Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "309045": {
+      "ingredients": [
+        "cefaclor"
+      ],
+      "product": "cefaclor 250 MG Oral Capsule",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "309097": {
+      "ingredients": [
+        "cefuroxime"
+      ],
+      "product": "cefuroxime 250 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "309362": {
+      "ingredients": [
+        "clopidogrel"
+      ],
+      "product": "clopidogrel 75 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "309845": {
+      "ingredients": [
+        "diazepam"
+      ],
+      "product": "diazepam 5 MG/ML Injectable Solution",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "310261": {
+      "ingredients": [
+        "exemestane"
+      ],
+      "product": "exemestane 25 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "310325": {
+      "ingredients": [
+        "ferrous sulfate"
+      ],
+      "product": "ferrous sulfate 325 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "310385": {
+      "ingredients": [
+        "fluoxetine"
+      ],
+      "product": "fluoxetine 20 MG Oral Capsule",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "310436": {
+      "ingredients": [
+        "galantamine"
+      ],
+      "product": "galantamine 4 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "310798": {
+      "ingredients": [
+        "hydrochlorothiazide"
+      ],
+      "product": "hydrochlorothiazide 25 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "310965": {
+      "ingredients": [
+        "ibuprofen"
+      ],
+      "product": "ibuprofen 200 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "311372": {
+      "ingredients": [
+        "loratadine"
+      ],
+      "product": "loratadine 10 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "311700": {
+      "ingredients": [
+        "midazolam"
+      ],
+      "product": "midazolam 1 MG/ML Injectable Solution",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "311989": {
+      "ingredients": [
+        "nitrofurantoin"
+      ],
+      "product": "nitrofurantoin 5 MG/ML Oral Suspension",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "311995": {
+      "ingredients": [
+        "nitrofurantoin"
+      ],
+      "product": "nitrofurantoin, macrocrystals 50 MG Oral Capsule",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "312615": {
+      "ingredients": [
+        "prednisone"
+      ],
+      "product": "prednisone 20 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "312617": {
+      "ingredients": [
+        "prednisone"
+      ],
+      "product": "prednisone 5 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "312938": {
+      "ingredients": [
+        "sertraline"
+      ],
+      "product": "sertraline 100 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "312961": {
+      "ingredients": [
+        "simvastatin"
+      ],
+      "product": "simvastatin 20 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "313002": {
+      "ingredients": [
+        "sodium chloride"
+      ],
+      "product": "sodium chloride 9 MG/ML Injectable Solution",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "313185": {
+      "ingredients": [
+        "tacrine"
+      ],
+      "product": "tacrine 10 MG Oral Capsule",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "313782": {
+      "ingredients": [
+        "acetaminophen"
+      ],
+      "product": "acetaminophen 325 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "313820": {
+      "ingredients": [
+        "acetaminophen"
+      ],
+      "product": "acetaminophen 160 MG Chewable Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "313988": {
+      "ingredients": [
+        "furosemide"
+      ],
+      "product": "furosemide 40 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "314076": {
+      "ingredients": [
+        "lisinopril"
+      ],
+      "product": "lisinopril 10 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "314077": {
+      "ingredients": [
+        "lisinopril"
+      ],
+      "product": "lisinopril 20 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "314231": {
+      "ingredients": [
+        "simvastatin"
+      ],
+      "product": "simvastatin 10 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "389221": {
+      "ingredients": [
+        "etonogestrel"
+      ],
+      "product": "etonogestrel 68 MG Drug Implant",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "477045": {
+      "ingredients": [
+        "chlorpheniramine"
+      ],
+      "product": "chlorpheniramine maleate 2 MG/ML Oral Solution",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "483438": {
+      "ingredients": [
+        "pregabalin"
+      ],
+      "product": "pregabalin 100 MG Oral Capsule",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "542347": {
+      "ingredients": [
+        "isoflurane"
+      ],
+      "product": "isoflurane 999 MG/ML Inhalation Solution",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "562251": {
+      "ingredients": [
+        "amoxicillin",
+        "clavulanate"
+      ],
+      "product": "amoxicillin 250 MG / clavulanate 125 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "562366": {
+      "ingredients": [
+        "desflurane"
+      ],
+      "product": "desflurane 1000 MG/ML Inhalation Solution",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "583214": {
+      "ingredients": [
+        "paclitaxel"
+      ],
+      "product": "paclitaxel 100 MG Injection",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "596926": {
+      "ingredients": [
+        "duloxetine"
+      ],
+      "product": "duloxetine 20 MG Delayed Release Oral Capsule",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "608139": {
+      "ingredients": [
+        "atomoxetine"
+      ],
+      "product": "atomoxetine 100 MG Oral Capsule",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "665078": {
+      "ingredients": [
+        "loratadine"
+      ],
+      "product": "loratadine 5 MG Chewable Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "705129": {
+      "ingredients": [
+        "nitroglycerin"
+      ],
+      "product": "nitroglycerin 0.4 MG/ACTUAT Mucosal Spray",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "727762": {
+      "ingredients": [
+        "fulvestrant"
+      ],
+      "product": "5 ML fulvestrant 50 MG/ML Prefilled Syringe",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "748856": {
+      "ingredients": [
+        "drospirenone",
+        "ethinyl estradiol",
+        "inert ingredients"
+      ],
+      "product": "{24 (drospirenone 3 MG / ethinyl estradiol 0.02 MG Oral Tablet) / 4 (inert ingredients 1 MG Oral Tablet) } Pack [Yaz 28 Day]",
+      "status": "mapped",
+      "type": "BPCK"
+    },
+    "748879": {
+      "ingredients": [
+        "ethinyl estradiol",
+        "inert ingredients",
+        "levonorgestrel"
+      ],
+      "product": "{21 (ethinyl estradiol 0.03 MG / levonorgestrel 0.15 MG Oral Tablet) / 7 (inert ingredients 1 MG Oral Tablet) } Pack [Levora 0.15/30 28 Day]",
+      "status": "mapped",
+      "type": "BPCK"
+    },
+    "748962": {
+      "ingredients": [
+        "norethindrone"
+      ],
+      "product": "{28 (norethindrone 0.35 MG Oral Tablet) } Pack [Camila 28 Day]",
+      "status": "mapped",
+      "type": "BPCK"
+    },
+    "749762": {
+      "status": "unmapped"
+    },
+    "749785": {
+      "ingredients": [
+        "ethinyl estradiol",
+        "inert ingredients",
+        "norgestimate"
+      ],
+      "product": "{7 (ethinyl estradiol 0.035 MG / norgestimate 0.18 MG Oral Tablet) / 7 (ethinyl estradiol 0.035 MG / norgestimate 0.215 MG Oral Tablet) / 7 (ethinyl estradiol 0.035 MG / norgestimate 0.25 MG Oral Tablet) / 7 (inert ingredients 1 MG Oral Tablet) } Pack [Ortho Tri-Cyclen 28 Day]",
+      "status": "mapped",
+      "type": "BPCK"
+    },
+    "749882": {
+      "status": "unmapped"
+    },
+    "751905": {
+      "ingredients": [
+        "ethinyl estradiol",
+        "inert ingredients",
+        "norgestimate"
+      ],
+      "product": "{7 (ethinyl estradiol 0.035 MG / norgestimate 0.18 MG Oral Tablet) / 7 (ethinyl estradiol 0.035 MG / norgestimate 0.215 MG Oral Tablet) / 7 (ethinyl estradiol 0.035 MG / norgestimate 0.25 MG Oral Tablet) / 7 (inert ingredients 1 MG Oral Tablet) } Pack [Trinessa 28 Day]",
+      "status": "mapped",
+      "type": "BPCK"
+    },
+    "752899": {
+      "ingredients": [
+        "leuprolide"
+      ],
+      "product": "0.25 ML leuprolide acetate 30 MG/ML Prefilled Syringe",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "757594": {
+      "status": "unmapped"
+    },
+    "789980": {
+      "ingredients": [
+        "ampicillin"
+      ],
+      "product": "ampicillin 100 MG/ML Injectable Solution",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "807283": {
+      "ingredients": [
+        "levonorgestrel"
+      ],
+      "product": "levonorgestrel 0.000833 MG/HR Intrauterine System [Mirena]",
+      "status": "mapped",
+      "type": "SBD"
+    },
+    "831533": {
+      "ingredients": [
+        "norethindrone"
+      ],
+      "product": "{28 (norethindrone 0.35 MG Oral Tablet) } Pack [Errin 28 Day]",
+      "status": "mapped",
+      "type": "BPCK"
+    },
+    "833036": {
+      "ingredients": [
+        "acetaminophen",
+        "hydrocodone"
+      ],
+      "product": "acetaminophen 750 MG / hydrocodone bitartrate 7.5 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "833135": {
+      "ingredients": [
+        "milnacipran"
+      ],
+      "product": "milnacipran hydrochloride 100 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "834061": {
+      "ingredients": [
+        "penicillin v"
+      ],
+      "product": "penicillin V potassium 250 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "834102": {
+      "ingredients": [
+        "penicillin v"
+      ],
+      "product": "penicillin V potassium 500 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "834357": {
+      "ingredients": [
+        "amiodarone"
+      ],
+      "product": "3 ML amiodarone hydrochloride 50 MG/ML Prefilled Syringe",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "849574": {
+      "ingredients": [
+        "naproxen"
+      ],
+      "product": "naproxen sodium 220 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "855332": {
+      "ingredients": [
+        "warfarin"
+      ],
+      "product": "warfarin sodium 5 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "856980": {
+      "ingredients": [
+        "acetaminophen",
+        "hydrocodone"
+      ],
+      "product": "acetaminophen 300 MG / hydrocodone bitartrate 10 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "856987": {
+      "ingredients": [
+        "acetaminophen",
+        "hydrocodone"
+      ],
+      "product": "acetaminophen 300 MG / hydrocodone bitartrate 5 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "857005": {
+      "ingredients": [
+        "acetaminophen",
+        "hydrocodone"
+      ],
+      "product": "acetaminophen 325 MG / hydrocodone bitartrate 7.5 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "860975": {
+      "ingredients": [
+        "metformin"
+      ],
+      "product": "24 HR metformin hydrochloride 500 MG Extended Release Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "861467": {
+      "ingredients": [
+        "meperidine"
+      ],
+      "product": "meperidine hydrochloride 50 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "865098": {
+      "ingredients": [
+        "insulin lispro"
+      ],
+      "product": "insulin lispro 100 UNT/ML Injectable Solution [Humalog]",
+      "status": "mapped",
+      "type": "SBD"
+    },
+    "895994": {
+      "ingredients": [
+        "fluticasone"
+      ],
+      "product": "120 ACTUAT fluticasone propionate 0.044 MG/ACTUAT Metered Dose Inhaler",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "896209": {
+      "ingredients": [
+        "fluticasone",
+        "salmeterol"
+      ],
+      "product": "60 ACTUAT fluticasone propionate 0.25 MG/ACTUAT / salmeterol 0.05 MG/ACTUAT Dry Powder Inhaler",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "897122": {
+      "ingredients": [
+        "liraglutide"
+      ],
+      "product": "3 ML liraglutide 6 MG/ML Pen Injector",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "897718": {
+      "ingredients": [
+        "verapamil"
+      ],
+      "product": "verapamil hydrochloride 40 MG",
+      "status": "mapped",
+      "type": "SCDC"
+    },
+    "904419": {
+      "ingredients": [
+        "alendronate"
+      ],
+      "product": "alendronic acid 10 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "966222": {
+      "ingredients": [
+        "levothyroxine"
+      ],
+      "product": "levothyroxine sodium 0.075 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "978950": {
+      "ingredients": [
+        "dienogest",
+        "estradiol",
+        "inert ingredients"
+      ],
+      "product": "{5 (dienogest 2 MG / estradiol valerate 2 MG Oral Tablet) / 17 (dienogest 3 MG / estradiol valerate 2 MG Oral Tablet) / 2 (estradiol valerate 1 MG Oral Tablet) / 2 (estradiol valerate 3 MG Oral Tablet) / 2 (inert ingredients 1 MG Oral Tablet) } Pack [Natazia 28 Day]",
+      "status": "mapped",
+      "type": "BPCK"
+    },
+    "979492": {
+      "ingredients": [
+        "losartan"
+      ],
+      "product": "losartan potassium 50 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "996740": {
+      "ingredients": [
+        "memantine"
+      ],
+      "product": "memantine hydrochloride 2 MG/ML Oral Solution",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "997223": {
+      "ingredients": [
+        "donepezil"
+      ],
+      "product": "donepezil hydrochloride 10 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "997488": {
+      "ingredients": [
+        "fexofenadine"
+      ],
+      "product": "fexofenadine hydrochloride 30 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    },
+    "997501": {
+      "ingredients": [
+        "fexofenadine"
+      ],
+      "product": "fexofenadine hydrochloride 60 MG Oral Tablet",
+      "status": "mapped",
+      "type": "SCD"
+    }
+  },
+  "version": "07-Dec-2026"
+}

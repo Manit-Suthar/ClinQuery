@@ -281,3 +281,18 @@ def test_date_shifting_preserves_all_dates_as_one_patient_offset(tmp_path, monke
     offsets = {(after - before).days for before, after in zip(original[1:-1], moved[1:-1])}
     assert len(offsets) == 1
     assert -365 <= offsets.pop() <= 365
+
+
+def test_globulin_conversion_preserves_measurement_and_decimal_precision(tmp_path):
+    patients = write_cohort(tmp_path)
+    write_csv(tmp_path, "observations", "PATIENT DATE CODE VALUE UNITS",
+              [(patients[0], "2022-05-11", "10834-0", "0.123456789012345678901234567890", "g/dL"),
+               (patients[0], "2022-05-12", "33914-3", "80", "mL/min"),
+               (patients[0], "2022-05-13", "33914-3", "80", "mL/min/{1.73_m2}")])
+    db, report = build(tmp_path)
+    with duckdb.connect(str(db), read_only=True) as con:
+        assert con.execute("SELECT VALUE, UNITS FROM observations WHERE code='10834-0'").fetchone() == (
+            "1.23456789012345678901234567890", "g/L",
+        )
+        assert con.execute("SELECT count(DISTINCT units) FROM observations WHERE code='33914-3'").fetchone() == (2,)
+    assert json.loads(report.read_text())["normalization_stats"]["lab_converted_rows"] == 1

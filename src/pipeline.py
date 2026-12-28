@@ -18,20 +18,23 @@ import duckdb
 
 if __package__:
     from .metadata import CODE_PATTERNS, PUBLIC_UNITS
+    from .normalization import VERSION, canonical_measurement, ingredients
 else:
     from metadata import CODE_PATTERNS, PUBLIC_UNITS
+    from normalization import VERSION, canonical_measurement, ingredients
 
 
 # Allowlist output columns. Free-text descriptions and encounter IDs stay private.
 FIELDS = {
     "patients": ("Id", "BIRTHDATE", "DEATHDATE", "adult_date"),
     "conditions": ("PATIENT", "START", "STOP", "CODE"),
-    "medications": ("PATIENT", "START", "STOP", "CODE", "generic_name", "age_at_start"),
+    "medications": ("PATIENT", "START", "STOP", "CODE", "generic_name", "age_at_start", "ingredients"),
     "observations": ("PATIENT", "DATE", "CODE", "VALUE", "UNITS", "above_threshold"),
 }
 DATES = {"BIRTHDATE", "DEATHDATE", "START", "STOP", "DATE", "adult_date"}
 NORMALIZATIONS = ("timestamp_rows", "metformin_rows", "blank_optional_date_rows",
-                  "hba1c_unit_pass_rows", "free_text_values_removed")
+                  "hba1c_unit_pass_rows", "free_text_values_removed", "medication_mapped_rows",
+                  "medication_combination_rows", "medication_unmapped_rows", "lab_converted_rows")
 REASONS = {"missing_patient", "unknown_patient", "conflicting_patient_record", "invalid_date",
            "wrong_hba1c_unit", "non_numeric_hba1c", "incorrect_field_count", "exact_duplicate", "invalid_code", "unsafe_unit"}
 COHORT = """
@@ -40,7 +43,7 @@ WITH diagnosed AS (
         SELECT 1 FROM conditions c WHERE c.patient=p.Id AND c.code='44054006')
 ), first_rx AS (
     SELECT patient, min(start) AS first_day FROM medications JOIN diagnosed ON patient=Id
-    WHERE generic_name='metformin' GROUP BY patient
+    WHERE list_contains(ingredients, 'metformin') GROUP BY patient
 ), adults AS (
     SELECT patient, first_day FROM first_rx JOIN patients ON patient=Id
     WHERE adult_date <= first_day
@@ -118,8 +121,19 @@ def clean(table, row, identities, key, shift_key, norms):
         raise Rejected("invalid_date") from None
 
     if table == "medications":
-        row["generic_name"] = generic_name(row["CODE"], row["DESCRIPTION"])
-        if row["generic_name"]:
+        mapped = ingredients(row["CODE"])
+        metformin = generic_name(row["CODE"], row["DESCRIPTION"])
+        if metformin and "metformin" not in mapped:
+            mapped = sorted([*mapped, "metformin"])
+        row["ingredients"] = mapped
+        row["generic_name"] = " + ".join(mapped) or None
+        if mapped:
+            touched.append("medication_mapped_rows")
+        else:
+            touched.append("medication_unmapped_rows")
+        if len(mapped) > 1:
+            touched.append("medication_combination_rows")
+        if "metformin" in mapped:
             touched.append("metformin_rows")
     if table == "observations":
         row["above_threshold"] = None
@@ -141,6 +155,11 @@ def clean(table, row, identities, key, shift_key, norms):
                 touched.append("free_text_values_removed")
             row["VALUE"] = None
         else:
+            normalized_unit, normalized_value = canonical_measurement(row["CODE"], unit, value)
+            if normalized_unit != unit:
+                touched.append("lab_converted_rows")
+                row["UNITS"] = normalized_unit
+                row["VALUE"] = str(normalized_value)
             if hba:
                 touched.append("hba1c_unit_pass_rows")
                 row["above_threshold"] = value > Decimal("5.7")
@@ -165,7 +184,7 @@ def flush(db, table, batch):
 def ingest(db, folder, table, identities, key, shift_key, norms):
     fields = FIELDS[table]
     types = ["DATE" if c in DATES else "BOOLEAN" if c == "above_threshold"
-             else "INTEGER" if c == "age_at_start" else "VARCHAR" for c in fields]
+             else "INTEGER" if c == "age_at_start" else "VARCHAR[]" if c == "ingredients" else "VARCHAR" for c in fields]
     columns = ", ".join(f'"{c}" {t}' for c, t in zip(fields, types))
     db.execute(f"CREATE TABLE {table} ({columns})")
     filename = table + ".csv"
@@ -174,7 +193,7 @@ def ingest(db, folder, table, identities, key, shift_key, norms):
     with (folder / filename).open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
         header = next(reader, [])
-        required = set(fields) - {"adult_date", "above_threshold", "generic_name", "age_at_start"}
+        required = set(fields) - {"adult_date", "above_threshold", "generic_name", "age_at_start", "ingredients"}
         if table == "medications":
             required.add("DESCRIPTION")
         if not required.issubset(header) or len(set(header)) != len(header):
@@ -230,7 +249,7 @@ def run(folder, output, report, shift=False):
                        FROM rejection_rows GROUP BY ALL ORDER BY source_file, reason""")
             summary = [dict(zip(("source_file", "reason", "row_count"), r))
                        for r in db.execute("SELECT * FROM rejections").fetchall()]
-            result = dict(run_id=run_id, research_count=db.execute(RESEARCH).fetchone()[0], tables=stats,
+            result = dict(run_id=run_id, normalization_version=VERSION, research_count=db.execute(RESEARCH).fetchone()[0], tables=stats,
                           rejections=summary, dates_shifted=shift, normalization_stats=norms)
         with tempfile.TemporaryDirectory(dir=report.parent) as report_tmp:
             staged = Path(report_tmp) / "report.json"

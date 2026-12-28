@@ -28,7 +28,8 @@ def test_endpoints_and_privacy(service):
     health, stats, research, codes = [r.json() for r in responses]
     assert health == {"status": "ok"}
     assert stats["normalization_stats"] == dict(timestamp_rows=10, blank_optional_date_rows=31,
-        metformin_rows=10, hba1c_unit_pass_rows=10, free_text_values_removed=0)
+        metformin_rows=10, hba1c_unit_pass_rows=10, free_text_values_removed=0, medication_mapped_rows=10,
+        medication_combination_rows=0, medication_unmapped_rows=0, lab_converted_rows=0)
     assert set(r["reason"] for r in stats["rejections"]) == set(BAD)
     assert research["patient_count"] == 10 and list(research["funnel"].values()) == [10]*4
     assert codes["diagnosis_codes"] == [{"code": "44054006", "patient_count": 10}]

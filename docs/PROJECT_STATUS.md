@@ -64,3 +64,7 @@ The audit fixed the official threshold parity, unexpected metadata retention, un
 The benchmark still has five mixed-unit test codes. Metformin is the only drug with a generic name mapping. The brief’s broader normalization objectives therefore remain partial. Validating a versioned RxNorm ingredient map and the remaining units requires a separate terminology review. Suppression remains a local release control with a known differencing risk.
 
 Verification passed for 29 pytest cases, the five-check bad-input demo, the Vite build and the Chrome usability checks across four views. Chrome printed the report as one A4 page and one US Letter page. On this Mac, the benchmark CLI took 19.73 s unshifted and 19.85 s shifted. Peak resident memory was about 586 MiB and 591 MiB respectively. For 30 in-process official POST requests per mode after one warmup, median latency was 15.5 ms unshifted and 15.0 ms shifted. The corresponding p95 values were 42.1 ms and 18.3 ms.
+
+## Product evolution baseline and normalization
+
+Baseline tag `clinquery-evolution-baseline-20261228` was pushed after 29 tests, the synthetic demo and the independent count passed. A pinned RxNorm registry maps 153 of 161 product codes. One reviewed globulin conversion normalized 10 observations. Both fresh pipeline builds returned 66 with the same 1,249 duplicate rejections. Thirty tests passed.
