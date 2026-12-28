@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .metadata import CODE_PATTERNS, PUBLIC_UNITS
-from .normalization import REGISTRY
+from .normalization import REGISTRY, VERSION
 from .studio import active_pair, router as studio_router
 from .pipeline import COHORT, FIELDS, NORMALIZATIONS, REASONS
 
@@ -46,7 +46,10 @@ def artifact_pair():
 
 
 def connect(db_path=None):
-    return duckdb.connect(str(db_path or artifact_pair()[0]), read_only=True)
+    db = duckdb.connect(str(db_path or artifact_pair()[0]), read_only=True)
+    db.create_function("compare_measurement", compare_measurement,
+                       ["VARCHAR", "VARCHAR", "VARCHAR"], "BOOLEAN")
+    return db
 
 
 @app.get("/health")
@@ -184,8 +187,6 @@ def count_cohort(db, filters):
                 filters.lab_operator == ">" and filters.lab_value == Decimal("5.7")):
             lab.append("above_threshold")
         else:
-            db.create_function("compare_measurement", compare_measurement,
-                               ["VARCHAR", "VARCHAR", "VARCHAR"], "BOOLEAN")
             lab.append("compare_measurement(value, ?, ?)")
             params.extend([filters.lab_operator, str(filters.lab_value)])
     if filters.require_lab_after_drug:
@@ -209,40 +210,44 @@ def count_cohort(db, filters):
 
 @app.get("/codes")
 def codes():
+    with connect() as db:
+        return public_codes(db)
+
+
+def public_codes(db):
     catalogs = {"diagnosis_codes": ("conditions", "code"), "drug_names": ("medications", "generic_name"),
                 "drug_codes": ("medications", "code"), "lab_codes": ("observations", "code")}
     result = {}
-    with connect() as db:
-        for key, (table, column) in catalogs.items():
-            pattern = CODE_PATTERNS.get(table) if column == "code" else r"[A-Za-z0-9 .+()/-]{1,160}"
-            if key == "lab_codes":
-                rows = db.execute("""
-                    WITH ranked AS (
-                        SELECT code, count(DISTINCT patient) AS n, count(DISTINCT coalesce(units, '')) > 1 AS mixed
-                        FROM observations
-                        WHERE regexp_full_match(code, ?) GROUP BY code
-                        HAVING n >= ? ORDER BY n DESC, code LIMIT 100
-                    ), unit_counts AS (
-                        SELECT code, coalesce(units, '') AS unit, count(DISTINCT patient) AS n
-                        FROM observations JOIN ranked USING (code)
-                        GROUP BY code, unit
-                    )
-                    SELECT ranked.code, ranked.n, ranked.mixed, unit_counts.unit
-                    FROM ranked LEFT JOIN unit_counts
-                      ON ranked.code = unit_counts.code AND unit_counts.n >= ?
-                    ORDER BY ranked.n DESC, ranked.code, unit_counts.unit
-                """, [pattern, MINIMUM, MINIMUM]).fetchall()
-                labs = {}
-                for code, count, mixed, unit in rows:
-                    entry = labs.setdefault(code, dict(code=code, patient_count=count, mixed_units=mixed, units=[]))
-                    if unit in PUBLIC_UNITS:
-                        entry["units"].append(unit)
-                result[key] = list(labs.values())
-                continue
-            rows = db.execute(f"""SELECT {column}, count(DISTINCT patient) AS n FROM {table}
-                              WHERE regexp_full_match({column}, ?) GROUP BY 1 HAVING n >= ?
-                              ORDER BY n DESC, 1 LIMIT 100""", [pattern, MINIMUM]).fetchall()
-            result[key] = [{column: code, "patient_count": count} for code, count in rows]
+    for key, (table, column) in catalogs.items():
+        pattern = CODE_PATTERNS.get(table) if column == "code" else r"[A-Za-z0-9 .+()/-]{1,160}"
+        if key == "lab_codes":
+            rows = db.execute("""
+                WITH ranked AS (
+                    SELECT code, count(DISTINCT patient) AS n, count(DISTINCT coalesce(units, '')) > 1 AS mixed
+                    FROM observations
+                    WHERE regexp_full_match(code, ?) GROUP BY code
+                    HAVING n >= ? ORDER BY n DESC, code LIMIT 100
+                ), unit_counts AS (
+                    SELECT code, coalesce(units, '') AS unit, count(DISTINCT patient) AS n
+                    FROM observations JOIN ranked USING (code)
+                    GROUP BY code, unit
+                )
+                SELECT ranked.code, ranked.n, ranked.mixed, unit_counts.unit
+                FROM ranked LEFT JOIN unit_counts
+                  ON ranked.code = unit_counts.code AND unit_counts.n >= ?
+                ORDER BY ranked.n DESC, ranked.code, unit_counts.unit
+            """, [pattern, MINIMUM, MINIMUM]).fetchall()
+            labs = {}
+            for code, count, mixed, unit in rows:
+                entry = labs.setdefault(code, dict(code=code, patient_count=count, mixed_units=mixed, units=[]))
+                if unit in PUBLIC_UNITS:
+                    entry["units"].append(unit)
+            result[key] = list(labs.values())
+            continue
+        rows = db.execute(f"""SELECT {column}, count(DISTINCT patient) AS n FROM {table}
+                          WHERE regexp_full_match({column}, ?) GROUP BY 1 HAVING n >= ?
+                          ORDER BY n DESC, 1 LIMIT 100""", [pattern, MINIMUM]).fetchall()
+        result[key] = [{column: code, "patient_count": count} for code, count in rows]
     return result
 
 
@@ -319,3 +324,95 @@ def interpret_question(body: InterpretationRequest):
                     "message": "Review the structured filters before running the query."}
     return {"status": "clarify", "method": "offline", "definition": None,
             "message": "Use an explicit diagnosis such as type 2 diabetes or prediabetes, metformin, and a numeric HbA1c percent threshold. Unsupported text was discarded."}
+
+
+@app.post("/research/receipt")
+def receipt(filters: Filters):
+    db_path, report_path = artifact_pair()
+    with connect(db_path) as db:
+        run_id, shifted = db.execute("SELECT run_id, dates_shifted FROM build_metadata").fetchone()
+        try:
+            report = json.loads(report_path.read_text())
+            if (report["run_id"], report["dates_shifted"]) != (run_id, shifted):
+                raise ValueError
+        except (OSError, KeyError, ValueError, TypeError):
+            raise HTTPException(503, "Pipeline database and report must come from the same current run.") from None
+        listing = public_codes(db)
+        diagnoses = {row["code"] for row in listing["diagnosis_codes"]}
+        drugs = {row["code"] for row in listing["drug_codes"]}
+        labs = {row["code"]: row["units"] for row in listing["lab_codes"]}
+        names = {row["generic_name"] for row in listing["drug_names"]}
+        names.update(ingredient for code in drugs
+                     for ingredient in REGISTRY["products"].get(code, {}).get("ingredients", []))
+        selected_diagnoses = filters.diagnosis_codes or ([filters.diagnosis_code] if filters.diagnosis_code else [])
+        if (not set(selected_diagnoses) <= diagnoses or
+                (filters.drug_code is not None and filters.drug_code not in drugs) or
+                (filters.drug_name is not None and filters.drug_name.lower() not in names) or
+                (filters.lab_code is not None and filters.lab_code not in labs) or
+                (filters.lab_unit is not None and filters.lab_unit not in labs.get(filters.lab_code, []))):
+            raise HTTPException(400, "Receipt export supports publication-approved clinical concepts only.")
+        result = count_cohort(db, filters)
+    definition = filters.model_dump(mode="json", exclude_defaults=True)
+    question = ["How many distinct patients match"]
+    if selected_diagnoses:
+        question.append(f"{filters.diagnosis_mode.upper()} of diagnoses {', '.join(selected_diagnoses)}")
+    if filters.drug_name or filters.drug_code:
+        question.append(f"medication {filters.drug_name or filters.drug_code}")
+    if filters.min_age_at_drug is not None:
+        question.append(f"age {filters.min_age_at_drug} or older at the earliest eligible prescription")
+    if filters.lab_code or filters.require_lab_after_drug:
+        lab = f"{filters.min_observations} or more matching observations"
+        if filters.lab_code:
+            lab += f" for lab {filters.lab_code}"
+        if filters.lab_operator:
+            lab += f" {filters.lab_operator} {filters.lab_value} {result.get('lab_unit', filters.lab_unit or '')}"
+        if filters.require_lab_after_drug:
+            lab += " on a later calendar day"
+        if filters.max_days_after_drug is not None:
+            lab += f" within {filters.max_days_after_drug} days"
+        question.append(lab)
+    if len(question) == 1:
+        question = ["How many distinct patients are in the dataset"]
+    return {
+        "query_schema_version": "2", "pipeline_version": "evolution-1",
+        "normalization_version": report.get("normalization_version", VERSION),
+        "dataset_run_id": run_id, "dates_shifted": shifted,
+        "definition": definition, "question": ", ".join(question).replace("match,", "match") + "?",
+        "result": result, "privacy": {"minimum_patients": MINIMUM},
+        "limitations": ["A receipt recomputes the query on the selected run.",
+                        "Threshold suppression alone permits cross-query differencing.",
+                        "Arbitrary queries have no independent verification claim."],
+    }
+
+
+@app.post("/research/progression")
+def progression(filters: Filters):
+    stages = [
+        ("Diagnosis", ("diagnosis_code", "diagnosis_codes", "diagnosis_mode")),
+        ("Medication and age", ("drug_code", "drug_name", "min_age_at_drug")),
+        ("Measurements and timing", ("lab_code", "lab_unit", "lab_operator", "lab_value",
+                                     "require_lab_after_drug", "max_days_after_drug", "min_observations")),
+    ]
+    definition = filters.model_dump(exclude_defaults=True)
+    selected = {}
+    with connect() as db:
+        final = count_cohort(db, filters)
+        if final["patient_count"] is None:
+            return SUPPRESSED
+        candidates = []
+        for label, keys in stages:
+            additions = {key: definition[key] for key in keys if key in definition}
+            if not additions:
+                continue
+            selected.update(additions)
+            count = count_cohort(db, Filters.model_validate(selected))["patient_count"]
+            candidates.append((label, count))
+    released = [final["patient_count"]]
+    result = []
+    for label, count in candidates:
+        if count is None or any(0 < abs(count - other) < MINIMUM for other in released):
+            result.append({"stage": label, "status": "withheld", "patient_count": None})
+        else:
+            result.append({"stage": label, "status": "released", "patient_count": count})
+            released.append(count)
+    return {"stages": result, "patient_count": final["patient_count"]}

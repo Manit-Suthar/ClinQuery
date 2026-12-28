@@ -1,36 +1,24 @@
 import { motion } from "framer-motion";
 import { Lock, Unlock, AlertTriangle } from "lucide-react";
 import { translate, Inspector } from "./QueryTools";
-import AnimatedNumber, { number } from "./AnimatedNumber";
+import AnimatedNumber from "./AnimatedNumber";
 
 function Metrics({ stats, research, count, query }) {
   const total = stats.tables?.patients.accepted_rows;
   const diabetes = research.funnel?.diagnosed;
-  const delta =
-    research.patient_count == null ? null : count - research.patient_count;
   const share = (n) => ((100 * count) / n).toFixed(2) + "%";
   return (
     <dl className="comparisons">
-      {total > 0 && (
+      {total > 0 && (total === count || total - count >= 10) && (
         <div>
           <dt>Of all patients</dt>
           <dd>{share(total)}</dd>
         </div>
       )}
-      {query.diagnosis_code === "44054006" && diabetes > 0 && (
+      {query.diagnosis_code === "44054006" && diabetes > 0 && (diabetes === count || diabetes - count >= 10) && (
         <div>
           <dt>Of type 2 diabetes cohort</dt>
           <dd>{share(diabetes)}</dd>
-        </div>
-      )}
-      {delta != null && (
-        <div>
-          <dt>Against official cohort</dt>
-          <dd>
-            {delta === 0
-              ? "Matches official"
-              : (delta > 0 ? "+" : "") + number(delta)}
-          </dd>
         </div>
       )}
     </dl>
@@ -92,7 +80,7 @@ export default function Result({ entry, busy, query, stats, research, error }) {
           <h2>Qualifying patients</h2>
           <div className="mono seal">
             <Unlock />
-            Aggregate only · Safe to release
+            Aggregate only · Minimum cohort met
           </div>
         </div>
       )}

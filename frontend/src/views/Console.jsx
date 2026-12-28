@@ -113,10 +113,22 @@ export default function Console({
   const [busy, setBusy] = useState(false);
   const [entry, setEntry] = useState(null);
   const [error, setError] = useState("");
+  const [receiptError,setReceiptError]=useState("");
+  const [progression,setProgression]=useState(null);
   const labFor = (code) => codes.lab_codes.find((lab) => lab.code === code);
   const unitsFor = (code) => labFor(code)?.units || [];
   const units = unitsFor(form.lab_code);
   const query = parameters(form);
+
+  async function showProgression() {
+    const reviewed = entry;
+    try {
+      const result = await load("/research/progression", reviewed.body);
+      setProgression({reviewed, result});
+    } catch (error) {
+      setProgression({reviewed, error:error.message});
+    }
+  }
 
   function change(field, value) {
     setError("");
@@ -181,6 +193,19 @@ export default function Console({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function downloadReceipt() {
+    setReceiptError("");
+    try {
+      const receipt=await load("/research/receipt",entry.body);
+      const url=URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:"application/json"}));
+      const link=document.createElement("a");
+      link.href=url;
+      link.download="clinquery-research-receipt.json";
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    } catch (failure) {setReceiptError(failure.message);}
   }
 
   function select(label, field, choices, disabled = false) {
@@ -334,6 +359,17 @@ export default function Console({
           error={error}
         />
       </div>
+      {entry && !entry.response.detail && <button className="action" onClick={downloadReceipt}>Recompute and download receipt</button>}
+      {entry?.response.patient_count >= 10 && <>
+        <button className="action" onClick={showProgression}>Show cohort progression</button>
+        {progression?.reviewed === entry && <div className="translation">
+          {progression.error && <p role="alert">{progression.error}</p>}
+          {progression.result?.stages?.map(stage=><p key={stage.stage}>
+            {stage.stage} · {stage.patient_count?.toLocaleString() ?? "Withheld"}
+          </p>)}
+        </div>}
+      </>}
+      {entry && receiptError && <p role="alert">{receiptError}</p>}
       <QueryLog history={history} clear={() => setHistory([])} />
     </>
   );

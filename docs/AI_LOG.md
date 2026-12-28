@@ -25,3 +25,5 @@ Used parameterized filters for the advanced engine and a Decimal comparator for 
 Added Studio as an opt-in local interface to the existing pipeline. Selected opaque dataset IDs, a local authorization token and separate candidate directories to avoid exposing paths or interrupting active research. Activation lasts for the server session.
 
 Built an anchored offline interpreter rather than sending reader questions to a model. Unsupported clauses now require clarification and raw question text is omitted from responses. The browser searches the returned clinical catalog locally.
+
+Added receipts and safe progression. Removed the exact delta against the benchmark from the console because it could spotlight small differences. The fictional defense comparison illustrates tradeoffs rather than enabling a production policy. Chrome exercised a real shifted build and activation, interpretation, receipt download, suppression and the Privacy Lab.

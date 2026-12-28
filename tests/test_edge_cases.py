@@ -362,3 +362,34 @@ def test_offline_interpretation_requires_review(edge_client, question, expected)
     assert data["status"] == ("clarify" if expected is None else "review")
     assert "patient_count" not in data
     assert question not in response.text
+
+
+def test_receipt_reports_released_or_suppressed_result_without_private_fields(edge_client):
+    query = {"diagnosis_code": "44054006"}
+    released = edge_client.post("/research/receipt", json=query)
+    assert released.status_code == 200
+    body = released.json()
+    assert body["result"]["patient_count"] == 10
+    assert body["dataset_run_id"] and body["normalization_version"]
+    assert body["definition"] == query
+
+    withheld = edge_client.post("/research/receipt", json={**query, "min_age_at_drug": 150})
+    assert withheld.status_code == 200 and withheld.json()["result"] == SUPPRESSED
+    refused = edge_client.post("/research/receipt", json={"drug_name": "unknown personal text"})
+    assert refused.status_code == 400
+    assert "unknown personal text" not in refused.text
+
+
+def test_progression_withholds_small_difference(tmp_path, monkeypatch):
+    patients = write_cohort(tmp_path, size=11)
+    write_csv(tmp_path, "observations", "PATIENT DATE CODE VALUE UNITS",
+              [(patient, "2022-05-11", "4548-4", "5.8", "%") for patient in patients[:10]])
+    db, _ = build(tmp_path)
+    monkeypatch.setenv("CLINQUERY_DB", str(db))
+    payload = {"diagnosis_code": "44054006", "drug_name": "metformin", "lab_code": "4548-4"}
+    with TestClient(app) as client:
+        response = client.post("/research/progression", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["patient_count"] == 10
+    assert [stage["patient_count"] for stage in body["stages"]] == [None, None, 10]

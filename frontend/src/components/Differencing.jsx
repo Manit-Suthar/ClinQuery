@@ -41,6 +41,7 @@ function Dots({ total, subset, step }) {
 
 export default function Differencing({ demo }) {
   const reduced = useReducedMotion();
+  const [mode, setMode] = useState("minimum");
   const [step, setStep] = useState(0);
   const { query_a: a, query_b: b, difference, defenses, explanation } = demo;
 
@@ -53,6 +54,21 @@ export default function Differencing({ demo }) {
         </h2>
         <span className="mono alert">Fictional mini-dataset</span>
       </div>
+      <div className="steps">
+        {[
+          ["minimum", "Minimum count only"],
+          ["bucket", "Bucketed counts"],
+          ["overlap", "Overlap restriction"],
+        ].map(([option,label])=><button key={option} aria-pressed={mode===option}
+          onClick={()=>setMode(option)}>{label}</button>)}
+      </div>
+      {mode === "bucket" && <div className="translation">
+        <p>Query A and Query B each release a range from 10 to 19. Subtracting two ranges gives no exact difference here. The researcher also loses both exact totals. Repeated releases near bucket boundaries can still leak information.</p>
+      </div>}
+      {mode === "overlap" && <div className="translation">
+        <p>After Query A, the fictional controller withholds Query B because its overlap leaves a group below ten. This blocks this subtraction but denies a potentially useful result. A real deployment would need reliable query histories and controls across sessions and researchers.</p>
+      </div>}
+      {mode === "minimum" && <>
       <div className="steps">
         {["Step 1: Query A", "Step 2: Query B", "Step 3: Subtract A − B"].map(
           (label, i) => (
@@ -99,6 +115,7 @@ export default function Differencing({ demo }) {
           )}
         </motion.div>
       </div>
+      </>}
       <h3 className="mono">Potential defenses</h3>
       <div className="defenses">
         {defenses.map((d) => (
