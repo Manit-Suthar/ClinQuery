@@ -17,6 +17,7 @@ export default function Studio({ activate }) {
   const [datasets, setDatasets] = useState([]);
   const [dataset, setDataset] = useState("");
   const [shift, setShift] = useState(false);
+  const [validated,setValidated]=useState(false);
   const [job, setJob] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -53,19 +54,28 @@ export default function Studio({ activate }) {
         const result = await studioRequest("/datasets", token);
         setDatasets(result.datasets);
         setDataset(result.datasets[0] || "");
+        const {runs}=await studioRequest("/runs", token);
+        if(runs.length) setJob(runs[0]);
         if (!result.datasets.length) setError("No approved folders contain all four inputs.");
       })}>Find approved folders</button>
     {!!datasets.length && <>
-      <label>Approved folder<select value={dataset} onChange={e => setDataset(e.target.value)}>
+      <label>Approved folder<select value={dataset} onChange={e => {setDataset(e.target.value);setValidated(false);}}>
         {datasets.map((id, i) => <option key={id} value={id}>{id === "root" ? "Configured root" : "Approved folder " + (i + 1)}</option>)}
       </select></label>
       <label className="studio-checkbox"><input type="checkbox" checked={shift} onChange={e => setShift(e.target.checked)}/> Shift dates per patient</label>
+      <button type="button" disabled={busy || job?.state === "running"} onClick={() => execute(async () => {
+        setValidated(false);
+        await studioRequest("/validate", token, {dataset,shift_dates:shift});
+        setValidated(true);
+      })}>Validate headers</button>
+      {validated && <p role="status">All four required headers passed.</p>}
       <button className="action" disabled={busy || job?.state === "running"}
         onClick={() => execute(async () => setJob(await studioRequest("/runs", token, {dataset, shift_dates:shift})))}>
         Build candidate
       </button>
     </>}
     {error && <p className="alert" role="alert">{error}</p>}
+    {error && job?.state === "running" && <button onClick={()=>{setError("");setJob({...job});}}>Resume polling</button>}
     {job && <div className="translation" aria-live="polite">
       <strong>{job.state} · {job.stage}</strong><p>{job.rows.toLocaleString()} rows processed in this stage · {job.elapsed_seconds}s elapsed</p>
       {job.error && <p className="alert">{job.error}</p>}

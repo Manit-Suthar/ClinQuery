@@ -57,8 +57,7 @@ function SelectField({
       {label}
       <span className="select">
         <select
-          aria-field={field}
-          label={label}
+          aria-label={label}
           disabled={disabled}
           value={choices.indexOf(value)}
           onChange={(e) => change(choices[e.target.value])}
@@ -228,7 +227,8 @@ export default function Console({
         setForm(definition); setEntry(null); setError("");
       }}/>
       <ClinicalCatalog busy={busy} load={load} apply={item=>{
-        if(item.system === "RxNorm"){
+        if(item.system === "Ingredient") change("drug_name", item.ingredient);
+        else if(item.system === "RxNorm"){
           setForm({...form,drug_code:item.code,drug_name:undefined});
           setEntry(null);setError("");
         } else change(item.system === "SNOMED CT" ? "diagnosis_code" : "lab_code", item.code);

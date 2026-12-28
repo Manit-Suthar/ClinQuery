@@ -15,3 +15,9 @@ The clean database is pseudonymous. Dates, rare clinical histories and repeated 
 The pipeline rejects codes outside the supported formats and unit text outside its reviewed vocabulary. Code-shape checks alone cannot verify terminology membership or detect every identifier embedded as a plausible code. Use trusted synthetic exports and keep the database private.
 
 The report and database share a random run ID. With a missing or mismatched pair, the stats endpoint returns HTTP 503. Publish new runs while the local API is stopped. Each file is replaced atomically, and the pair shares a validation check rather than a cross-file transaction.
+
+Studio requires explicit enablement, a local client, a matching token and a loopback origin for browser requests. Opaque handles resolve beneath a configured trusted root, with symlinks rejected. New artifacts live in private temporary folders until validation and activation. Restarting the local single-worker service restores the configured artifact pair.
+
+Progression withholds a stage when a released result would reveal a difference of one to nine. This safeguard applies to stages in the same response. Separate requests, independently known totals or overlapping histories can still reveal information. The fictional Privacy Lab policies do not affect ordinary query execution.
+
+The interpreter checks complete phrases against an offline grammar. The server sends no question or dataset content to an AI provider. Receipts accept only publication-approved concepts, use the checked run ID, and carry a sanitized aggregate result. Keep server access logging disabled during local demos.

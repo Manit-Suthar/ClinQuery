@@ -76,3 +76,11 @@ Pipeline Studio can build and activate a real candidate using the configured loc
 The offline interpreter handles complete, supported questions about type 2 diabetes, prediabetes, metformin age and HbA1c criteria. It returns a reviewable definition and never executes a query. The console also supports adding catalog concepts, editing advanced filters and saving session definitions. Thirty-eight tests and the production build passed.
 
 Research receipts recompute the selected definition against a validated artifact pair and include run and schema versions. Receipt concepts must be publication-approved, and suppressed receipts contain no exact count. Advanced cohort progression withholds stages that differ from an already released count by one to nine patients. Privacy Lab compares threshold suppression, bucketing and overlap restrictions on its fictional example. Forty pytest cases and the production build passed.
+
+### Final evolution verification
+
+The final build processed 1,891,032 source records. It returned 66 unshifted and shifted, and the independent source checker returned 66. Both research routes and the interpreted official question agreed for both databases. The inclusive and any-date presets returned 68 and 70. The high-cutoff result was suppressed. The five bad-input checks and 42 pytest cases passed. The production Vite build passed.
+
+On this Mac, CLI runs took 20.02 s and 20.38 s unshifted and shifted. Peak RSS was 617 MiB and 619 MiB respectively. An earlier timing sample spanned an interruption and was excluded in favor of the completed repeat. For 30 in-process POST requests per mode after one warmup, median latency was 15.42 ms and 15.65 ms, with p95 of 16.55 ms and 19.99 ms. Offline interpretation averaged 0.66 ms over 31 requests in-process. Native browser verification exercised real Studio activation, manual and interpreted research, JSON receipt download, suppression and Privacy Lab. The report fit one page on A4 and Letter.
+
+An external interpretation provider remains deferred. Eight RxNorm product codes and four mixed-unit lab codes remain unresolved or separated. Studio uses local single-process jobs and session activation. This release has no multi-user privacy budget or predictive ML.

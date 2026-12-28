@@ -393,3 +393,38 @@ def test_progression_withholds_small_difference(tmp_path, monkeypatch):
     body = response.json()
     assert body["patient_count"] == 10
     assert [stage["patient_count"] for stage in body["stages"]] == [None, None, 10]
+
+
+def test_studio_refuses_bad_schema_and_symlink(tmp_path, monkeypatch):
+    data = tmp_path / "approved"
+    data.mkdir()
+    write_cohort(data)
+    token = secrets.token_hex(16)
+    monkeypatch.setenv("CLINQUERY_STUDIO_ROOT", str(data))
+    monkeypatch.setenv("CLINQUERY_STUDIO_TOKEN", token)
+    headers = {"X-ClinQuery-Studio-Token": token}
+    observations = data / "observations.csv"
+    observations.write_text("wrong,header\n")
+    with TestClient(app, client=("127.0.0.1", 12345)) as client:
+        assert client.post("/pipeline/validate", headers=headers, json={"dataset": "root"}).status_code == 422
+        assert client.post("/pipeline/runs", headers=headers, json={"dataset": "root"}).status_code == 422
+        observations.unlink()
+        target = tmp_path / "outside.csv"
+        target.write_text("PATIENT,DATE,CODE,VALUE,UNITS\n")
+        observations.symlink_to(target)
+        assert client.get("/pipeline/datasets", headers=headers).json() == {"datasets": []}
+        assert client.post("/pipeline/runs", headers=headers, json={"dataset": "root"}).status_code == 404
+
+
+def test_exact_measurement_queries_can_share_a_database(edge_client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    def request(index):
+        if index % 2:
+            return edge_client.get("/codes").status_code
+        return edge_client.post("/query", json={
+            "lab_code": "4548-4", "lab_operator": ">=", "lab_value": "5.8",
+        }).status_code
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        assert list(pool.map(request, range(20))) == [200] * 20

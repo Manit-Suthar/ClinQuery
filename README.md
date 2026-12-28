@@ -46,7 +46,7 @@ Replace `./data` with your input folder. Keep the quotes for paths containing sp
 ### 3. Start FastAPI in terminal one
 
 ```sh
-.venv/bin/python -m uvicorn src.api:app
+.venv/bin/python -m uvicorn src.api:app --host 127.0.0.1 --no-access-log --no-proxy-headers
 ```
 
 Leave the process running. Open [API health](http://127.0.0.1:8000/health) to check connectivity or [API docs](http://127.0.0.1:8000/docs) to try the endpoints. For custom output paths, set `CLINQUERY_DB` and `CLINQUERY_REPORT` to files from the same run before starting the server.
@@ -68,7 +68,8 @@ Open [http://localhost:5173](http://localhost:5173). Vite prints the selected po
 | 01 Overview | Select a source to see raw share, accepted rows and rejections. Check the normalization ledger. |
 | 02 Research Cohort | Step through the funnel and compare the fictional same-day and exact-threshold examples. |
 | 03 Query Console | Run Official Cohort, Boundary and Timing. Compare results in the session log, inspect the request and try Privacy Block. |
-| 04 Privacy Lab | Run Verification Suite, then subtract the two allowed fictional counts to see the disclosure risk. |
+| 04 Privacy Lab | Run Verification Suite, then compare minimum-count release with bucketing and overlap checks on the fictional dataset. |
+| 05 Pipeline Studio | Validate an approved folder, build a candidate, review the report and activate it. |
 
 The supplied benchmark produced **66 unique patients**. Different inputs can produce different results. The query API suppresses cohorts below ten, including zero. A suppressed result gives no exact count. Processing statistics count rows and can include small values.
 
@@ -81,6 +82,10 @@ The supplied benchmark produced **66 unique patients**. Different inputs can pro
 | `GET /research-question` | Official count and stage counts, or suppression if any stage is below ten |
 | `GET /codes` | Common diagnosis, medication and lab choices. A lab unit is listed only if at least ten patients have that unit. |
 | `POST /query` | Distinct patient count or suppression. Send `lab_unit` when a lab code has multiple units or the API returns HTTP 400. |
+| `GET /catalog` | Thresholded diagnoses, product and lab codes, reviewed labels, ingredients and publishable units |
+| `POST /interpret` | Offline interpretation and a definition for review |
+| `POST /research/progression` | Cohort stages with small differences withheld |
+| `POST /research/receipt` | Re-executed result with approved filters, run and version metadata |
 | `GET /demo/bad-inputs` | Five checks on temporary fictional data |
 | `GET /demo/differencing-attack` | Fictional cohort subtraction and possible defenses |
 
@@ -102,3 +107,26 @@ Run either command from the repository root after installing the Python dependen
 ```
 
 For a production build check, run `cd frontend && npm run build` from the root after the frontend dependencies are installed.
+
+## Pipeline Studio
+
+Studio is optional. Set `CLINQUERY_STUDIO_ROOT` to a trusted local folder containing the four inputs, or to a parent containing approved immediate subfolders. Give the server a private `CLINQUERY_STUDIO_TOKEN`. For example, with FastAPI stopped, run these commands in Bash or Zsh from the project root.
+
+```sh
+export CLINQUERY_STUDIO_ROOT="$PWD/data"
+printf 'Enter a private, strong Studio token: '
+read -rs CLINQUERY_STUDIO_TOKEN
+export CLINQUERY_STUDIO_TOKEN
+printf '\n'
+.venv/bin/python -m uvicorn src.api:app --host 127.0.0.1 --no-access-log --no-proxy-headers
+```
+
+Open **Pipeline Studio**, enter the same token, find approved folders, validate headers and choose whether to shift dates. Build and activate a candidate after reviewing its counts. Studio refuses symlink escapes and arbitrary client paths, checks a local client and origin, runs one job at a time and uses isolated temporary directories. Use a single loopback server with a trusted, stable source folder. Activation lasts until the server exits. For durable outputs, run the CLI. Rebuild old schema artifacts before use.
+
+## Research workflow
+
+- Use the clinical catalog to find common concepts by code or reviewed label and add them to the console. Metformin and other reviewed ingredients can also be entered as a generic name when available.
+- Choose diagnosis ANY or ALL, medication product or generic name, minimum age at first match, lab code and unit, comparator, window after medication and minimum observations. Day windows start on the next calendar day, with the stated upper day inclusive. Counts are distinct patients.
+- Try `How many patients have type 2 diabetes?` or `Count patients with type 2 diabetes who had HbA1c above 6% within 90 days after starting metformin`. Interpret the question locally, review or edit the definition, then explicitly run it. Unsupported terms and clauses require clarification. The console keeps saved definitions in browser session memory.
+- Use the receipt button to recompute a query on the current run and download JSON for reviewed concepts. Suppressed counts are omitted from the result. Runtime cohort and progression safeguards leave a cross-query differencing risk.
+- For a short demo, validate and build the benchmark with date shifting, activate it, show the official result, run a different manual or interpreted query, export a receipt, demonstrate suppression and finish with Privacy Lab.

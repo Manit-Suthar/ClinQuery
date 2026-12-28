@@ -29,6 +29,8 @@ export default function ClinicalCatalog({load, apply, busy}) {
       {!concepts.length && <li>No publishable match.</li>}
       {concepts.map(item=><li key={item.system+item.code}>
         <button disabled={busy} onClick={()=>apply(item)}>{item.label}</button>
+        {item.ingredients.map(ingredient=> <button key={ingredient} disabled={busy}
+          onClick={()=>apply({system:"Ingredient",ingredient})}>{ingredient} ingredient</button>)}
         <span className="mono">{item.system} {item.code} · {item.patient_count.toLocaleString()} patients{item.units?.length ? " · "+item.units.join(", ") : ""}</span>
       </li>)}
     </ul>}

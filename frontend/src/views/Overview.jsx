@@ -5,6 +5,10 @@ import AnimatedNumber, { number } from "../components/AnimatedNumber";
 import Pipeline from "../components/Pipeline";
 
 const rules = {
+  medication_mapped_rows: ["RxNorm mapped", "Prescriptions resolved to ingredient names."],
+  medication_combination_rows: ["Combination products", "Prescriptions with multiple verified ingredients."],
+  medication_unmapped_rows: ["Unmapped medications", "Prescriptions searchable by product code."],
+  lab_converted_rows: ["Canonical lab units", "Measurements converted with a reviewed rule."],
   timestamp_rows: [
     "Calendar dates",
     "Keep the source date and discard the time and offset.",

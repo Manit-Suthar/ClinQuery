@@ -1,6 +1,7 @@
 """Local aggregate API. Start with uvicorn src.api:app."""
 import json
 import os
+import secrets
 import subprocess
 import sys
 from pathlib import Path
@@ -46,10 +47,7 @@ def artifact_pair():
 
 
 def connect(db_path=None):
-    db = duckdb.connect(str(db_path or artifact_pair()[0]), read_only=True)
-    db.create_function("compare_measurement", compare_measurement,
-                       ["VARCHAR", "VARCHAR", "VARCHAR"], "BOOLEAN")
-    return db
+    return duckdb.connect(str(db_path or artifact_pair()[0]), read_only=True)
 
 
 @app.get("/health")
@@ -152,6 +150,7 @@ def count_cohort(db, filters):
     if filters.lab_value is not None and filters.lab_code is None:
         raise HTTPException(400, "Specify lab_code for numeric comparisons.")
     params, predicates, drug, lab = [], [], [], []
+    comparator = None
     join = ""
     if filters.drug_code is not None:
         drug.append("code = ?")
@@ -187,7 +186,10 @@ def count_cohort(db, filters):
                 filters.lab_operator == ">" and filters.lab_value == Decimal("5.7")):
             lab.append("above_threshold")
         else:
-            lab.append("compare_measurement(value, ?, ?)")
+            comparator = "compare_measurement_" + secrets.token_hex(8)
+            db.create_function(comparator, compare_measurement,
+                               ["VARCHAR", "VARCHAR", "VARCHAR"], "BOOLEAN")
+            lab.append(f"{comparator}(value, ?, ?)")
             params.extend([filters.lab_operator, str(filters.lab_value)])
     if filters.require_lab_after_drug:
         lab.append("date > rx.first_day")
@@ -199,7 +201,11 @@ def count_cohort(db, filters):
                           + " AND ".join(lab) + ") >= ?")
         params.append(filters.min_observations)
     where = " WHERE " + " AND ".join(predicates) if predicates else ""
-    count = db.execute("SELECT count(DISTINCT p.Id) FROM patients p " + join + where, params).fetchone()[0]
+    try:
+        count = db.execute("SELECT count(DISTINCT p.Id) FROM patients p " + join + where, params).fetchall()[0][0]
+    finally:
+        if comparator:
+            db.remove_function(comparator)
     if count < MINIMUM:
         return SUPPRESSED
     result = {"patient_count": count}

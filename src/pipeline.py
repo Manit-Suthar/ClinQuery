@@ -181,6 +181,14 @@ def flush(db, table, batch):
         batch.clear()
 
 
+def validate_header(table, header):
+    required = set(FIELDS[table]) - {"adult_date", "above_threshold", "generic_name", "age_at_start", "ingredients"}
+    if table == "medications":
+        required.add("DESCRIPTION")
+    if not required.issubset(header) or len(set(header)) != len(header):
+        raise ValueError("invalid_header")
+
+
 def ingest(db, folder, table, identities, key, shift_key, norms, progress):
     fields = FIELDS[table]
     types = ["DATE" if c in DATES else "BOOLEAN" if c == "above_threshold"
@@ -195,11 +203,7 @@ def ingest(db, folder, table, identities, key, shift_key, norms, progress):
     with (folder / filename).open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
         header = next(reader, [])
-        required = set(fields) - {"adult_date", "above_threshold", "generic_name", "age_at_start", "ingredients"}
-        if table == "medications":
-            required.add("DESCRIPTION")
-        if not required.issubset(header) or len(set(header)) != len(header):
-            raise ValueError("invalid_header")
+        validate_header(table, header)
         # Exact source-field equality, independent of discarded private columns.
         seen = sqlite3.connect(":memory:")
         try:

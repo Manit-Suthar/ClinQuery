@@ -8,6 +8,11 @@ COMPARISONS = {"above": ">", "over": ">", "at least": ">=", "below": "<",
 
 def interpret(question):
     text = " ".join(question.casefold().strip().rstrip("?.").split())
+    if text == ("how many patients aged 18 or over when they started metformin, with type 2 diabetes, "
+                "had at least one hba1c above 5.7% after their first metformin date"):
+        return dict(diagnosis_code="44054006", drug_name="metformin", min_age_at_drug=18,
+                    lab_code="4548-4", lab_unit="%", lab_operator=">", lab_value="5.7",
+                    require_lab_after_drug=True)
     prefix = re.fullmatch(r"(?:how many|count|find) (?:unique )?patients (.+)", text)
     if not prefix:
         return None

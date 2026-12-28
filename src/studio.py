@@ -1,5 +1,6 @@
 """Opt-in local pipeline jobs sharing the main CLI implementation."""
 import atexit
+import csv
 import hashlib
 import hmac
 import shutil
@@ -17,7 +18,7 @@ from pydantic import BaseModel, ConfigDict
 
 import duckdb
 
-from .pipeline import FIELDS, run
+from .pipeline import FIELDS, run, validate_header
 
 _lock = threading.RLock()
 _jobs = {}
@@ -85,6 +86,18 @@ class RunRequest(BaseModel):
     shift_dates: bool = False
 
 
+@router.post("/validate")
+def validate(body: RunRequest):
+    folder = resolved_dataset(body.dataset)
+    try:
+        for table in FIELDS:
+            with (folder / (table + ".csv")).open(encoding="utf-8-sig", newline="") as source:
+                validate_header(table, next(csv.reader(source, strict=True), []))
+    except (OSError, ValueError, csv.Error):
+        raise HTTPException(422, "The four files must contain their required CSV headers.") from None
+    return {"status": "validated", "tables": list(FIELDS)}
+
+
 def active_pair():
     with _lock:
         return _active
@@ -104,21 +117,22 @@ def work(job, folder, shift):
             raise ValueError("Artifact validation failed")
     except Exception:
         with _lock:
-            job.update(state="failed", error="Pipeline failed. Check required columns and CSV syntax.")
+            job.update(state="failed", finished=time.monotonic(), error="Pipeline failed. Check required columns and CSV syntax.")
         return
     with _lock:
-        job.update(state="ready", normalization=stats["normalization_stats"],
+        job.update(state="ready", finished=time.monotonic(), normalization=stats["normalization_stats"],
                    rejections=stats["rejections"], run_id=stats["run_id"])
 
 
 def snapshot(job):
-    return {k: v for k, v in job.items() if k not in ("paths", "started")} | {
-        "elapsed_seconds": round(time.monotonic() - job["started"], 1),
+    return {k: v for k, v in job.items() if k not in ("paths", "started", "finished")} | {
+        "elapsed_seconds": round(job.get("finished", time.monotonic()) - job["started"], 1),
     }
 
 
 @router.post("/runs", status_code=202)
 def launch(body: RunRequest):
+    validate(body)
     folder = resolved_dataset(body.dataset)
     with _lock:
         if any(job["state"] == "running" for job in _jobs.values()):
@@ -134,6 +148,12 @@ def launch(body: RunRequest):
         _jobs[identifier] = job
         threading.Thread(target=work, args=(job, folder, body.shift_dates), daemon=True).start()
         return snapshot(job)
+
+
+@router.get("/runs")
+def runs():
+    with _lock:
+        return {"runs": [snapshot(job) for job in reversed(_jobs.values())]}
 
 
 @router.get("/runs/{identifier}")
