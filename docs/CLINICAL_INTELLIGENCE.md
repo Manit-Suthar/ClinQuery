@@ -36,51 +36,55 @@ Values near 1 isolate quickly (unusual); values near 0.5 lie inside dense typica
 
 ## 4. Measured Performance on Supplied Benchmark
 
-Executed via `scripts/run_intelligence.py --db outputs/clean.duckdb --out outputs/intelligence_report.json`:
+Executed via `scripts/run_intelligence.py --db outputs/clean.duckdb --out outputs/intelligence_report.json` (`config_version: clinquery-iforest-v2`):
 
 - **Eligible groups analyzed**: 96 `(code, unit)` groups
 - **Groups skipped (insufficient sample)**: 23
 - **Groups skipped (constant distribution)**: 2
 - **Numeric observations analyzed**: 1,363,880
-- **Total wall-clock runtime**: 19.83 s
-- **ML runtime (Isolation Forest)**: 17.84 s
-- **Statistical baseline runtime (IQR + MAD)**: 0.07 s
-- **Peak Python memory (`tracemalloc`)**: 11.92 MiB
+- **Total wall-clock runtime**: 20.19 s
+- **ML runtime (Isolation Forest)**: 16.72 s
+- **Statistical baseline runtime (IQR + MAD)**: 0.06 s
+- **Peak Python allocation (`tracemalloc`)**: 26.31 MiB
+- **Process peak RSS (`getrusage`)**: 194.06 MiB
 - **Records modified or deleted**: **0** (`advisory_only: true`)
 
 ### Selected Key Laboratory Findings (Aggregate Only)
 
 | LOINC | Measurement | Unit | n | IForest flagged | IQR flagged | MAD flagged | Consensus |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `4548-4` | Hemoglobin A1c | `%` | 31,233 | 4.12% (1,287) | 0.03% (10) | 0.00% (0) | 0.03% (10) |
+| `4548-4` | Hemoglobin A1c | `%` | 31,233 | 4.12% (1,287) | 0.03% (10) | **Suppressed** | **Suppressed** |
 | `38483-4` | Creatinine | `mg/dL` | 43,569 | 3.34% (1,455) | 2.06% (896) | 1.32% (573) | 2.06% (896) |
 | `2571-8` | Triglycerides | `mg/dL` | 34,858 | 2.39% (832) | 1.97% (686) | 1.82% (634) | 1.97% (686) |
 | `2085-9` | HDL cholesterol | `mg/dL` | 34,858 | 4.43% (1,543) | 0.16% (56) | **Suppressed** | 0.16% (56) |
 | `39156-5` | BMI | `kg/m2` | 46,076 | 7.60% (3,504) | 8.60% (3,961) | 9.69% (4,463) | 7.60% (3,504) |
-| `33914-3` | eGFR | `mL/min` | 14,640 | 8.74% (1,280) | 0.00% (0) | 0.18% (26) | 0.18% (26) |
+| `33914-3` | eGFR | `mL/min` | 14,640 | 8.74% (1,280) | **Suppressed** | 0.18% (26) | 0.18% (26) |
 | `33914-3` | eGFR | `mL/min/{1.73_m2}` | 17,164 | 8.01% (1,374) | 9.82% (1,686) | 14.58% (2,503) | 6.39% (1,097) |
 
-Notice how `2085-9` MAD flagged `< 10` observations and was **automatically suppressed** by the privacy safeguard, and `33914-3` eGFR was kept strictly separated by unit.
+Notice how `4548-4` MAD (`0` flagged) and consensus (whose complement `iforest_only` is `< 10`) are suppressed to prevent complementary subtraction, and `33914-3` eGFR is kept strictly separated by unit.
 
 ## 5. Controlled Synthetic Evaluation (Not Real Clinical Validation)
 
-Because the supplied dataset has no ground-truth anomaly labels, we **do not** report real-world accuracy, precision, recall, or F1 scores. Instead, we evaluated reproducibility and detection behavior on a synthetic fixture containing 500 inliers ($\mathcal{N}(5.5, 0.25)$) and 25 deliberately injected anomalies (10 low in `[0.5, 2.0]`, 15 high in `[10.0, 14.0]`):
+Because the supplied dataset has no ground-truth anomaly labels, we **do not** report real-world accuracy, precision, recall, or F1 scores. Instead, we evaluated reproducibility and detection behavior across seven controlled synthetic fixtures with known injected labels:
 
-| Method / Threshold | True Positives (of 25) | False Positives (of 500) | False Negatives |
-| --- | --- | --- | --- |
-| Isolation Forest (`0.55`) | 25 | 17 | 0 |
-| Isolation Forest (`0.60`, default) | 25 | 8 | 0 |
-| Isolation Forest (`0.65`) | 25 | 2 | 0 |
-| Isolation Forest (`0.70`) | 25 | 0 | 0 |
-| Tukey IQR (`1.5×`) | 25 | 3 | 0 |
-| Modified Z-score (`\|M\| > 3.5`) | 25 | 0 | 0 |
+| Synthetic Fixture | IF(0.60) P / R / F1 | IQR(1.5×) P / R / F1 | MAD(3.5) P / R / F1 | Notes |
+| --- | --- | --- | --- | --- |
+| 1. Extreme outliers (500 + 25) | 0.658 / 1.000 / 0.794 | 0.893 / 1.000 / 0.943 | 1.000 / 1.000 / 1.000 | IQR & MAD outperform IF on unimodal extremes |
+| 2. Moderate anomalies (500 + 25) | 0.610 / 1.000 / 0.758 | 0.926 / 1.000 / 0.962 | 1.000 / 0.520 / 0.684 | IQR highest F1; IF highest recall |
+| 3. Skewed lognormal (500 + 20) | 0.606 / 1.000 / 0.755 | 0.690 / 1.000 / 0.816 | 0.800 / 1.000 / 0.889 | MAD best on skewed unimodal data |
+| 4. Multimodal clusters (250+250 + 20 gap) | 0.444 / 1.000 / 0.615 | 0.000 / 0.000 / 0.000 | 0.000 / 0.000 / 0.000 | **IQR & MAD fail completely**; IF detects all 20 |
+| 5. Repeated discrete ties (500 + 20) | 1.000 / 1.000 / 1.000 | 1.000 / 1.000 / 1.000 | n/a (zero spread) | MAD inapplicable when >50% values tie |
+| 6. Constant distribution (100) | `skipped_constant` | `skipped_constant` | `skipped_constant` | Safely skipped |
+| 7a. Low proportion 1% (990 + 10) | 0.217 / 1.000 / 0.357 | 0.833 / 1.000 / 0.909 | 1.000 / 1.000 / 1.000 | Fixed IF threshold flags more normal tails |
+| 7b. High proportion 15% (425 + 75) | 0.767 / 0.613 / 0.681 | 1.000 / 1.000 / 1.000 | 1.000 / 1.000 / 1.000 | Subsample masking lowers IF recall at 15% |
 
 ## 6. Privacy Protections & Clinical Limitations
 
 - **Aggregate-only output**: zero patient IDs, zero individual anomaly scores, zero raw observation rows.
-- **Cell suppression**: nonzero counts `< 10` (and complements revealing `< 10`) are suppressed (`count: null`, `pct: null`). Histogram bins with `1–9` observations are hatched and suppressed.
+- **Distinct-patient & cell suppression**: every subgroup (`iforest_flagged`, `iqr_flagged`, `mad_flagged`, `consensus`, `iforest_only`, `stat_only`) and every histogram bin checks **both** observation count (`>= 10`) and distinct patient count (`>= 10`), plus complementary counts (`>= 10`).
+- **Secondary suppression**: if a single histogram bin is suppressed, the smallest non-empty published bin is also suppressed so `numeric_count - sum(other_bins)` cannot reconstruct it. If `consensus` and `iforest_only` differ in suppression while `iforest_flagged` is released, both are suppressed.
 - **Cache staleness invalidation**: cached reports are keyed by `dataset_run_id:config_version` and discarded whenever the active dataset changes.
-- **Clinical limitation**: a statistically unusual value is **not** necessarily incorrect. High HbA1c values (for example `9.6%`) reflect poorly controlled diabetes, not data corruption. No records are ever modified or dropped based on anomaly scores.
+- **Clinical limitation**: a statistically unusual value is **not** necessarily incorrect. High HbA1c values reflect poorly controlled diabetes, not data corruption. No records are ever modified or dropped based on anomaly scores.
 
 ## 7. Optional AI Research Interpretation Boundaries
 

@@ -11,6 +11,8 @@ Never modifies clinical records or exposes individual scores or identifiers.
 from __future__ import annotations
 
 import math
+import platform
+import resource
 import threading
 import time
 import tracemalloc
@@ -22,7 +24,7 @@ import numpy as np
 
 from .metadata import PUBLIC_UNITS
 
-CONFIG_VERSION = "clinquery-iforest-v1"
+CONFIG_VERSION = "clinquery-iforest-v2"
 MINIMUM_PATIENTS = 10
 MINIMUM_OBSERVATIONS = 30
 MINIMUM_CELL = 10
@@ -224,39 +226,73 @@ def mad_flags(values: np.ndarray, threshold: float = 3.5) -> tuple[np.ndarray, d
     return mask, {"median": round(med, 4), "mad": round(mad, 4), "threshold": threshold}
 
 
-def _safe_count(value: int, total: int) -> dict[str, Any]:
-    """Suppress nonzero counts below MINIMUM_CELL or complements that leak them."""
-    if value == 0:
-        return {"count": 0, "pct": 0.0, "suppressed": False}
-    complement = total - value
-    if value < MINIMUM_CELL or (0 < complement < MINIMUM_CELL):
+def _safe_count(
+    mask: np.ndarray,
+    patient_codes: np.ndarray | None,
+    total_obs: int,
+) -> dict[str, Any]:
+    """Suppress counts < MINIMUM_CELL (obs or distinct patients) or leaky complements."""
+    obs_count = int(mask.sum())
+    if obs_count < MINIMUM_CELL:
         return {"count": None, "pct": None, "suppressed": True}
-    return {"count": int(value), "pct": round(100.0 * value / total, 2), "suppressed": False}
+    comp_obs = total_obs - obs_count
+    if comp_obs < MINIMUM_CELL:
+        return {"count": None, "pct": None, "suppressed": True}
+    if patient_codes is not None:
+        pat_count = int(np.unique(patient_codes[mask]).size)
+        comp_pat = int(np.unique(patient_codes[~mask]).size)
+        if pat_count < MINIMUM_CELL or comp_pat < MINIMUM_CELL:
+            return {"count": None, "pct": None, "suppressed": True}
+    return {"count": obs_count, "pct": round(100.0 * obs_count / total_obs, 2), "suppressed": False}
 
 
-def _safe_histogram(values: np.ndarray, bins: int) -> list[dict[str, Any]]:
-    """Aggregate histogram with cells < MINIMUM_CELL suppressed."""
+def _safe_histogram(
+    values: np.ndarray,
+    patient_codes: np.ndarray | None,
+    bins: int,
+) -> list[dict[str, Any]]:
+    """Aggregate histogram with distinct-patient and secondary cell suppression."""
     vmin, vmax = float(values.min()), float(values.max())
     if vmin == vmax:
         return []
     edges = np.linspace(vmin, vmax, bins + 1)
-    counts, _ = np.histogram(values, bins=edges)
+    # Assign each value to bin 0..bins-1 (matching np.histogram right-inclusive last bin).
+    bin_idx = np.searchsorted(edges[1:-1], values, side="right")
     out = []
-    for i, c in enumerate(counts):
-        cnt = int(c)
-        suppressed = 0 < cnt < MINIMUM_CELL
+    for i in range(bins):
+        in_bin = bin_idx == i
+        obs_cnt = int(in_bin.sum())
+        if obs_cnt == 0:
+            suppressed = False
+        elif obs_cnt < MINIMUM_CELL:
+            suppressed = True
+        elif patient_codes is not None and int(np.unique(patient_codes[in_bin]).size) < MINIMUM_CELL:
+            suppressed = True
+        else:
+            suppressed = False
         out.append({
             "low": round(float(edges[i]), 3),
             "high": round(float(edges[i + 1]), 3),
-            "count": None if suppressed else cnt,
+            "count": None if suppressed else obs_cnt,
             "suppressed": suppressed,
         })
+
+    # Secondary suppression: if exactly 1 bin is suppressed, total - sum(other bins)
+    # would reconstruct it. Suppress the smallest non-empty published bin too.
+    suppressed_count = sum(1 for b in out if b["suppressed"])
+    if suppressed_count == 1:
+        candidates = [(b["count"], idx) for idx, b in enumerate(out) if not b["suppressed"] and (b["count"] or 0) > 0]
+        if candidates:
+            _, target_idx = min(candidates)
+            out[target_idx]["count"] = None
+            out[target_idx]["suppressed"] = True
     return out
 
 
 def analyze_values(
     raw_values: np.ndarray,
     config: AnalysisConfig = DEFAULT_CONFIG,
+    patient_ids: np.ndarray | None = None,
 ) -> dict[str, Any]:
     """Analyze a single compatible 1D measurement distribution.
 
@@ -268,6 +304,18 @@ def analyze_values(
     nonfinite_removed = int((~finite_mask).sum())
     values = arr[finite_mask]
     n = int(values.size)
+
+    patient_codes: np.ndarray | None = None
+    if patient_ids is not None:
+        pids_filtered = np.asarray(patient_ids)[finite_mask]
+        _, patient_codes = np.unique(pids_filtered, return_inverse=True)
+        distinct_patients = int(patient_codes.max()) + 1 if n > 0 else 0
+        if distinct_patients < config.min_patients:
+            return {
+                "status": "skipped_insufficient_sample",
+                "numeric_count": n,
+                "nonfinite_removed": nonfinite_removed,
+            }
 
     if n < config.min_observations:
         return {"status": "skipped_insufficient_sample", "numeric_count": n, "nonfinite_removed": nonfinite_removed}
@@ -296,6 +344,16 @@ def analyze_values(
     ml_only = ml_mask & ~stat_any
     stat_only = stat_any & ~ml_mask
 
+    if_flagged = _safe_count(ml_mask, patient_codes, n)
+    cons_flagged = _safe_count(consensus, patient_codes, n)
+    if_only_flagged = _safe_count(ml_only, patient_codes, n)
+    stat_only_flagged = _safe_count(stat_only, patient_codes, n)
+
+    # Prevent complementary reconstruction: if_flagged == consensus + iforest_only.
+    if not if_flagged["suppressed"] and (cons_flagged["suppressed"] != if_only_flagged["suppressed"]):
+        cons_flagged = {"count": None, "pct": None, "suppressed": True}
+        if_only_flagged = {"count": None, "pct": None, "suppressed": True}
+
     q1, med, q3 = np.percentile(values, [25.0, 50.0, 75.0])
     return {
         "status": "analyzed",
@@ -314,25 +372,25 @@ def analyze_values(
             "isolation_forest": {
                 "applicable": True,
                 "score_threshold": config.score_threshold,
-                "flagged": _safe_count(int(ml_mask.sum()), n),
+                "flagged": if_flagged,
             },
             "iqr": {
                 "applicable": iqr_meta is not None,
                 "fence": iqr_meta,
-                "flagged": _safe_count(int(iqr_mask.sum()), n) if iqr_meta is not None else None,
+                "flagged": _safe_count(iqr_mask, patient_codes, n) if iqr_meta is not None else None,
             },
             "mad": {
                 "applicable": mad_meta is not None,
                 "stats": mad_meta,
-                "flagged": _safe_count(int(mad_mask.sum()), n) if mad_meta is not None else None,
+                "flagged": _safe_count(mad_mask, patient_codes, n) if mad_meta is not None else None,
             },
         },
         "agreement": {
-            "consensus": _safe_count(int(consensus.sum()), n),
-            "iforest_only": _safe_count(int(ml_only.sum()), n),
-            "stat_only": _safe_count(int(stat_only.sum()), n),
+            "consensus": cons_flagged,
+            "iforest_only": if_only_flagged,
+            "stat_only": stat_only_flagged,
         },
-        "histogram": _safe_histogram(values, config.histogram_bins),
+        "histogram": _safe_histogram(values, patient_codes, config.histogram_bins),
         "runtime_ms": {"isolation_forest": round(ml_ms, 2), "statistical": round(stat_ms, 2)},
     }
 
@@ -382,15 +440,16 @@ def analyze_database(
             break
         eligible_seen += 1
 
-        # Reliable cross-version fetch into 1D float64 array.
+        # Reliable cross-version fetch of values + patient keys (encoded, never returned).
         fetched = db.execute(
-            "SELECT TRY_CAST(value AS DOUBLE) FROM observations "
+            "SELECT TRY_CAST(value AS DOUBLE), patient FROM observations "
             "WHERE code = ? AND coalesce(units, '') = ? AND TRY_CAST(value AS DOUBLE) IS NOT NULL",
             [code, unit],
         ).fetchall()
         vals = np.fromiter((r[0] for r in fetched), dtype=np.float64, count=len(fetched))
+        pids = np.array([r[1] for r in fetched], dtype=object)
 
-        result = analyze_values(vals, config=config)
+        result = analyze_values(vals, config=config, patient_ids=pids)
         if result["status"] == "skipped_constant":
             skipped_constant += 1
             continue
@@ -426,6 +485,8 @@ def analyze_database(
     elapsed_s = time.perf_counter() - t0
     _, peak_bytes = tracemalloc.get_traced_memory()
     tracemalloc.stop()
+    ru_maxrss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    rss_bytes = ru_maxrss if platform.system() == "Darwin" else ru_maxrss * 1024
 
     report = {
         "analysis_run_id": uuid.uuid4().hex[:16],
@@ -453,6 +514,7 @@ def analyze_database(
             "ml_runtime_ms": round(total_ml_ms, 2),
             "statistical_runtime_ms": round(total_stat_ms, 2),
             "peak_python_memory_mib": round(peak_bytes / (1024 * 1024), 2),
+            "process_peak_rss_mib": round(rss_bytes / (1024 * 1024), 2),
         },
         "notice": (
             "A statistically unusual clinical measurement is not necessarily incorrect. "

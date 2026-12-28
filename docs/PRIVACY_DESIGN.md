@@ -23,3 +23,8 @@ Progression withholds a stage when a released result would reveal a difference o
 The interpreter checks complete phrases against an offline grammar. The server sends no question or dataset content to an AI provider. Receipts accept only publication-approved concepts, use the checked run ID, and carry a sanitized aggregate result. Keep server access logging disabled during local demos.
 
 The dashboard sends the producing run ID when exporting a receipt. The API refuses export if activation changed the current dataset. Later-day observation filters require an explicit medication anchor.
+
+## Clinical intelligence & external AI privacy boundaries
+
+- **Distinct-patient & secondary suppression (`src/intelligence.py`)**: Every anomaly subgroup and histogram bin checks both observation count (`>= 10`) and distinct patient count (`>= 10`), plus complementary counts (`>= 10`). Secondary suppression prevents reconstructing a single suppressed histogram bin from `numeric_count` or reconstructing `iforest_only` from `iforest_flagged - consensus`.
+- **Conservative external AI boundary (`src/ai_interpret.py`)**: External AI interpretation requires explicit per-request opt-in (`external_opt_in: true`), blocks PII/SQL/prompt injection/named entities, and enforces approved cohort-counting intent and clinical vocabulary locally before any external call. Raw CSVs, databases, and patient records are never transmitted.

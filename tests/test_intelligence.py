@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from src.api import app
 from src.intelligence import (
+    CONFIG_VERSION,
     AnalysisConfig,
     analyze_database,
     analyze_values,
@@ -61,7 +62,8 @@ def test_synthetic_injected_anomalies_and_reproducibility():
     assert res["methods"]["isolation_forest"]["flagged"]["count"] >= 10
     assert res["methods"]["iqr"]["flagged"]["count"] >= 10
     assert res["methods"]["mad"]["flagged"]["count"] >= 10
-    assert res["agreement"]["consensus"]["count"] >= 10
+    # Consensus + iforest_only are suppressed together if either complement is < 10.
+    assert res["agreement"]["consensus"]["suppressed"] is True
 
 
 def test_edge_cases_constant_insufficient_and_nonfinite():
@@ -84,11 +86,35 @@ def test_privacy_suppression_for_small_anomaly_cells():
     data = np.concatenate([rng.normal(10.0, 0.2, size=100), [30.0, 31.0, 32.0]])
     res = analyze_values(data)
     assert res["status"] == "analyzed"
-    # Any suppressed histogram bin must expose count=None
+    # Secondary suppression ensures >= 2 bins are suppressed whenever any bin is suppressed.
     suppressed_bins = [b for b in res["histogram"] if b["suppressed"]]
-    assert suppressed_bins, "Extreme small tail should produce at least one suppressed bin"
+    assert len(suppressed_bins) >= 2, "Secondary suppression must prevent single-bin reconstruction"
     for b in suppressed_bins:
         assert b["count"] is None
+
+
+def test_distinct_patient_threshold_suppresses_many_obs_from_few_patients():
+    rng = np.random.default_rng(17)
+    inliers = rng.normal(5.4, 0.2, size=200)
+    inlier_pids = np.array([f"p{i % 40}" for i in range(200)])
+    # 25 extreme anomalies (>= 10 obs!), but all from ONLY 3 distinct patients (< 10 patients!)
+    anomalies = np.linspace(14.0, 18.0, 25)
+    anom_pids = np.array([f"rare_{i % 3}" for i in range(25)])
+
+    data = np.concatenate([inliers, anomalies])
+    pids = np.concatenate([inlier_pids, anom_pids])
+
+    res = analyze_values(data, patient_ids=pids)
+    assert res["status"] == "analyzed"
+    # All anomaly subgroups that only capture those 3 patients must be suppressed!
+    assert res["methods"]["iqr"]["flagged"]["suppressed"] is True
+    assert res["methods"]["mad"]["flagged"]["suppressed"] is True
+    assert res["agreement"]["consensus"]["suppressed"] is True
+    # Any histogram bin containing those 3 patients must be suppressed
+    for b in res["histogram"]:
+        if b["low"] >= 13.0 and b["count"] != 0:
+            assert b["suppressed"] is True
+            assert b["count"] is None
 
 
 def test_database_keeps_units_separate_and_never_modifies_records(tmp_path):
@@ -116,7 +142,7 @@ def test_database_keeps_units_separate_and_never_modifies_records(tmp_path):
 
 def test_cache_invalidation_on_run_change():
     clear_cache()
-    fake = {"dataset_run_id": "run-A", "config_version": "clinquery-iforest-v1"}
+    fake = {"dataset_run_id": "run-A", "config_version": CONFIG_VERSION}
     store_cached_analysis(fake)
     assert get_cached_analysis("run-A") == fake
     assert get_cached_analysis("run-B") is None

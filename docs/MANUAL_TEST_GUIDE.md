@@ -61,3 +61,14 @@ Contradictions, record requests, SQL, and instructions to bypass privacy return 
 - Under **Minimum count only**, select **Step 3: Subtract A − B**. The fictional counts 12 and 11 differ by one. **Bucketed counts** illustrates rounding each to 10. **Overlap restriction** illustrates withholding the second answer. These are experimental examples.
 
 See the [QA report](QA_REPORT.md) for recorded outcomes and the [browser suite](../scripts/acceptance.mjs) for repeatable checks.
+
+## Data quality intelligence & optional AI checks
+
+1. **Overview → Data quality intelligence**:
+   - Click **Run anomaly analysis** if `status === "not_run"` (or verify `96` groups, `1,363,880` observations, `Advisory only · 0 records modified`).
+   - Select `Hemoglobin A1c (4548-4, %)` — verify histogram renders with Tukey IQR fence and `MAD` / `Consensus` show `Suppressed` (`< 10`).
+   - Switch to `eGFR (33914-3, mL/min)` and `eGFR (33914-3, mL/min/{1.73_m2})` — verify separate units and distinct distributions.
+   - Expand **How Isolation Forest works (fictional example)** — verify fictional points render cleanly.
+2. **Query Console → Interpret a research question**:
+   - Click **Official benchmark cohort**, keep `Offline deterministic`, click **Interpret locally**, click **Use this definition**, and click **Run query** → verify **66**.
+   - Switch to **External AI (optional)**, verify the boundary notice and opt-in checkbox appear, check the box, click **Interpret with external AI** → verify honest `credentials_missing` status when no `GEMINI_API_KEY` is set (or live JSON review when configured).

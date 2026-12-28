@@ -13,11 +13,10 @@ In another terminal, run `cd frontend && npm install && npm run dev`. Open http:
 
 ## Short demonstration
 
-1. Open Overview. Select Observations to highlight the source flow and show rejected rows.
-2. Open Query Console. Click **Official Cohort** and show **66 patients**. Click **Boundary: >= 5.7%** and show **68**.
-3. Open **Interpret a research question** and choose **Diagnosis**. Interpret, apply and run the definition for **382** patients with type 2 diabetes. Download the receipt and point to its run ID.
-4. Click **Privacy Block (< 10)**. Show the suppression message and the null count in its receipt.
-5. Open Privacy Lab and run the verification suite. Show the fictional 12 − 11 comparison and how rounding obscures that exact difference.
+1. Open **01 Overview**. Show the **66** benchmark cohort and Normalization Ledger, then scroll to **Data quality intelligence** (`96` groups, `1,363,880` observations, `0 records modified`). Inspect `Hemoglobin A1c (4548-4, %)`, switch to `eGFR (33914-3)` in `mL/min` vs `mL/min/{1.73_m2}` to show unit separation and suppressed cells, and expand the fictional Isolation Forest explainer.
+2. Open **03 Query Console**. Click **Official Cohort** (**66**), **Boundary: >= 5.7%** (**68**), and **Privacy Block (< 10)** (suppressed).
+3. Open **Interpret a research question**. Show `Offline deterministic` vs `External AI (optional)` (honest status badge), click **Official benchmark cohort** from the recommended studies, click **Interpret locally**, review the JSON, click **Use this definition**, and run it (**66**). Download the receipt.
+4. Open **04 Privacy Lab** and run the verification suite. Show the fictional 12 − 11 differencing example.
 
 ## Extended walkthrough
 

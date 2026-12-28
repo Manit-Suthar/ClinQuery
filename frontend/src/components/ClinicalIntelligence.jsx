@@ -290,9 +290,10 @@ export default function ClinicalIntelligence({ load }) {
               </dd>
             </div>
             <div>
-              <dt className="mono">Runtime / Peak RAM</dt>
+              <dt className="mono">Runtime / Peak RSS</dt>
               <dd>
-                {report.overview.runtime_seconds}s · {report.overview.peak_python_memory_mib} MiB
+                {report.overview.runtime_seconds}s ·{" "}
+                {report.overview.process_peak_rss_mib ?? report.overview.peak_python_memory_mib} MiB
               </dd>
             </div>
           </dl>

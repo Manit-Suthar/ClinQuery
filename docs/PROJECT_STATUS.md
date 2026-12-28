@@ -102,3 +102,10 @@ Commit `925f63f` is preserved as the submission-ready baseline. Added:
 - `src/ai_interpret.py` — optional Gemini REST provider abstraction (`httpx`, no heavy SDK) with local privacy screening, explicit opt-in, strict clinical allowlist and Pydantic validation, deterministic research recommendations, and guaranteed offline fallback. Live external AI verification remains blocked because no `GEMINI_API_KEY` or `GOOGLE_API_KEY` is configured in this environment; all AI paths are verified via controlled mocked providers.
 - Frontend integration in the existing Swiss editorial design: `ClinicalIntelligence.jsx` (aggregate histogram with IQR fences, hatched suppressed cells, method comparison table, fictional Isolation Forest explainer) in Overview and enhanced `ResearchInput.jsx` (offline vs opt-in external AI toggle, provider status badge, deterministic recommendations) in Query Console.
 - See [Clinical intelligence documentation](CLINICAL_INTELLIGENCE.md). All 62 pytest tests, synthetic bad-input checks, and Vite production build passed. Benchmark remains 66 unique patients.
+
+## Final AI/ML audit & submission freeze
+
+- **Privacy hardening (`clinquery-iforest-v2`)**: added distinct-patient subgroup and histogram bin thresholds (`>= 10` distinct patients AND `>= 10` observations), secondary histogram bin suppression (preventing single-bin subtraction from `numeric_count`), and complementary reconstruction protection (`consensus` vs `iforest_only`).
+- **Conservative AI boundary**: `screen_question()` now enforces cohort-counting intent and approved clinical vocabulary locally before any external call, alongside blocklists for PII, SQL injection, named entities, and prompt injection.
+- **Measured runtime & memory (`outputs/clean.duckdb`)**: 20.19 s total, 16.72 s ML, 0.06 s statistical baselines, 26.31 MiB Python peak allocation (`tracemalloc`), 194.06 MiB process peak RSS (`getrusage`).
+- **Final regression**: 63 pytest cases passed, `demo_bad_inputs.py` passed 5/5, `check_research.py` returned 66, `npm run build` passed in 1.23 s. Feature freeze declared for submission.

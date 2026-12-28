@@ -41,3 +41,12 @@ npm --prefix frontend run build
 ```
 
 For the main Chrome suite, run `node scripts/acceptance.mjs` with the supplied dataset as Studio's configured root and no concurrent jobs. Install Playwright in a disposable environment and set `PLAYWRIGHT_MODULE` to its importable module path. The runner reads the ignored token file locally. Its JSON output contains check names, safe errors and publishable aggregates.
+
+## Final AI/ML audit & submission freeze
+
+- **Automated tests**: `63 passed in 3.34s` (`pytest -q`), including ML distinct-patient subgroup/bin suppression, secondary histogram suppression, complementary reconstruction protection, 7 synthetic benchmark fixtures, and conservative AI boundary screening with controlled mocks.
+- **Synthetic bad-input suite**: `scripts/demo_bad_inputs.py` passed `5/5` checks.
+- **Official benchmark & invariance**: `scripts/check_research.py` returned `66`; `GET /research-question` and `POST /query` returned `66`; `--shift-dates` pipeline build returned `66`.
+- **Frontend production build**: `cd frontend && npm run build` succeeded in `1.23s`.
+- **External AI live status**: no `GEMINI_API_KEY` or `GOOGLE_API_KEY` was configured in the environment; live Gemini API verification remains blocked until a key is supplied.
+- **Browser automation note**: automated Chrome DevTools / Playwright re-verification was blocked in this environment because Chrome remote debugging (`DevToolsActivePort`) was not active and `playwright` is not installed globally. Manual Chrome verification steps are documented in `docs/MANUAL_TEST_GUIDE.md`.

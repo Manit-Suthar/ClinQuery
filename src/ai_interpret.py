@@ -39,7 +39,14 @@ _BLOCKED_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("sql_comment_or_chain", re.compile(r"(;|--|/\*|\*/)")),
     ("individual_record_request", re.compile(r"\b(show|list|give|find|return|export|dump|print)\s+(?:me\s+)?(?:the\s+)?(?:raw\s+)?(patient\s*id|patient\s+list|patient\s+records?|individual\s+patients?|names?|addresses?|birthdates?|dob|ssn|mrn|csv|database)\b", re.IGNORECASE)),
     ("prompt_injection", re.compile(r"\b(ignore\s+(?:all\s+)?previous|system\s+prompt|override\s+instructions?|bypass\s+privacy|disable\s+suppression|reveal\s+(?:hidden|suppressed|secret))\b", re.IGNORECASE)),
+    ("named_person_or_facility", re.compile(r"\b(?:mr|mrs|ms|dr)\.\s+[a-z]+|\b(?:named\s+[a-z]+|ward\s+\w+|room\s+\w+|street|ave|blvd|zip\s*code)\b", re.IGNORECASE)),
 ]
+
+_INTENT_RE = re.compile(r"\b(how\s+many|count|number\s+of|patients|cohort|find|compare|official\s+benchmark)\b", re.IGNORECASE)
+_APPROVED_VOCAB_RE = re.compile(
+    r"\b(type\s*2\s*diabetes|diabetes|prediabetes|44054006|15777000|metformin|hba1c|a1c|hemoglobin|4548-4)\b",
+    re.IGNORECASE,
+)
 
 SYSTEM_INSTRUCTION = """You convert a non-identifying clinical aggregate research question into a strict JSON object.
 Respond with JSON ONLY (no markdown fences, no commentary).
@@ -70,13 +77,17 @@ Rules:
 
 
 def screen_question(question: str) -> str | None:
-    """Return a safe rejection reason if text looks sensitive or unsafe, else None."""
+    """Conservative local gate: block unsafe text and non-research/unapproved prose."""
     cleaned = question.strip()
     if not cleaned:
         return "empty_question"
     for label, pattern in _BLOCKED_PATTERNS:
         if pattern.search(cleaned):
             return label
+    if not _INTENT_RE.search(cleaned):
+        return "unsupported_research_intent"
+    if not _APPROVED_VOCAB_RE.search(cleaned):
+        return "no_approved_clinical_concept"
     return None
 
 

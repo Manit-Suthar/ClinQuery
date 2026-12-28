@@ -32,6 +32,6 @@ The **fictional 12-dot simulator** shows how 12 − 11 reveals one person despit
 
 **Original features.** `--shift-dates` moves each patient’s dates together, including the precomputed eighteenth birthday (`adult_date`). Both runs returned **66**. Pipeline Studio builds and validates a candidate before activation. The console offers an offline question interpreter and a versioned research receipt.
 
-**Scope.** The 24-hour sprint prioritized correctness, offline reproducibility, speed and explainability. We deferred full differential privacy, external model calls, multi-user authentication and predictive ML.
+**Scope.** The sprint prioritized correctness, offline reproducibility, speed, and explainability, adding advisory-only unsupervised anomaly detection (Isolation Forest + IQR/MAD) and an opt-in external AI interpreter boundary while deferring full differential privacy and multi-user authentication.
 
 **AI assistance.** AI helped implement and test ClinQuery. We corrected `LEFT ANTI JOIN` to `NOT EXISTS`, required explicit mixed units and clarified that clearing text preserves rows. The leap-day anniversary rule affected zero benchmark patients. DuckDB queries, Python parses and SQLite deduplicates. Animated SVGs replaced Recharts. [AI log](docs/AI_LOG.md)
